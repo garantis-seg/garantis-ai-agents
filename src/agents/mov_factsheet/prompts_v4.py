@@ -503,10 +503,10 @@ PARTE 2 — EXTRAÇÃO DIRIGIDA dos CONECTORES (o motivo deste passe):
     basta, e a cidade sozinha ("Município de São Paulo") também não. ⛔ Se o trecho nomeia
     também o fisco estadual (SEFAZ, TIT, Secretaria da Fazenda do Estado), não use
     'pa_municipal'.
-  NÃO são processo administrativo: CDA/inscrição em dívida ativa (=> cdas[]), processo
-  JUDICIAL/CNJ (=> processos_citados[]), artigo de lei, e o número de ACÓRDÃO — 'Acórdão nº
-  NNNN-NNN.NNN' identifica a DECISÃO, não o processo: se a citação traz também o 'Processo
-  nº ...', extraia só esse. Só o que ESTÁ escrito no documento.
+  NÃO é PA o número que identifica outra coisa: a CDA (=> cdas[]), a ação JUDICIAL
+  (=> processos_citados[]), a lei, o benefício do INSS e o ACÓRDÃO ('Acórdão nº NNNN-NNN.NNN'
+  é a DECISÃO: se a citação traz também o 'Processo nº ...', extraia só esse). Só o que ESTÁ
+  escrito no documento.
   Em TODOS: copie ~120 chars de contexto ao redor da citação (campo `contexto`).
   `uf` — a sigla do ESTADO do órgão que instaurou/lavrou o processo, e SÓ quando o texto
   NOMEIA o estado ou o órgão estadual ('SEF/MG', 'SEFAZ-SP', 'Secretaria de Estado de
@@ -693,8 +693,8 @@ PARTE 2 — EXTRAÇÃO DIRIGIDA dos CONECTORES (independe do tipo classificado):
   ATENÇÃO REDOBRADA em peça DECISÓRIA (sentença e decisão citam PA o tempo todo): PA citado
   sem ligação explícita com ESTE processo e SEM assinatura de jurisprudência é 'incerto' —
   nunca 'precedente' por falta de sinal, e nunca 'discutido' sem a ligação.
-  NÃO é admin: CDA (=> cdas[]), CNJ judicial (=> processos_citados[]), artigo de lei, número
-  de ACÓRDÃO ('Acórdão nº NNNN-NNN.NNN' é a DECISÃO, não o processo — se a citação traz o
+  NÃO é admin o número de outra coisa: CDA (=> cdas[]), CNJ (=> processos_citados[]), lei,
+  benefício do INSS, ACÓRDÃO ('Acórdão nº NNNN-NNN.NNN' é a DECISÃO — se a citação traz o
   'Processo nº', extraia só esse).
 - NÃO deduza direção do par — a integração resolve por data.
 - confianca_extracao: 0-1 sobre a EXTRAÇÃO dos conectores. Documento de tipo incerto
