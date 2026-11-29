@@ -78,10 +78,13 @@ def test_as_DUAS_prompts_pedem_o_papel_com_os_3_valores(_ctx, _doc, build, cabec
 
 @pytest.mark.parametrize("build", [_prompt_1p, _prompt_1x], ids=["1P", "1X"])
 def test_as_DUAS_prompts_dizem_que_ACORDAO_nao_e_PA(_ctx, _doc, build):
-    """2 de 12 amostras do relatório de 2026-10-01 gravaram o NÚMERO DO ACÓRDÃO como PA."""
+    """2 de 12 amostras do relatório de 2026-10-01 gravaram o NÚMERO DO ACÓRDÃO como PA.
+    O número de benefício do INSS também não é PA: a petição do FAP o lista em tabela, e o
+    leitor o gravava como PA `discutido`."""
     bloco = _bloco_admin(build(_ctx, _doc))
     assert "ACÓRDÃO" in bloco and "NNNN-NNN.NNN" in bloco
     assert "extraia só esse" in bloco
+    assert "benefício do INSS" in bloco
 
 
 def test_o_1X_manda_o_PA_SEM_SINAL_de_peca_DECISORIA_para_INCERTO(_ctx, _doc):
