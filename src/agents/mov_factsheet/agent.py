@@ -6,6 +6,7 @@ Single LLM call por movimentacao, extrai 13 campos estruturados (kind='mov_facts
 import hashlib
 import json
 import logging
+import re
 from typing import Optional
 
 from garantis_shared.llm_chunking import map_reduce_classify
@@ -156,6 +157,14 @@ def _sem_dispositivo(card_data: dict) -> bool:
     return not (d.get("dispositivo") or "").strip()
 
 
+#: A peca que nao e a PARTE declarando o pagamento: a inicial (o pedido da acao, que manda pagar) e o ato do
+#: juizo (o desfecho vai em `decisao`). O prompt ja tira as 2, e a trava nao depende dele.
+_NAO_DECLARAM_PAGAMENTO = frozenset({"peticao_inicial", "sentenca", "acordao", "decisao_interlocutoria", "despacho",
+                                     "voto", "citacao", "mandado", "intimacao"})
+#: O trecho que ancora o pagamento traz a palavra dele: o trecho sem ela ("-", "null") nao prova nada.
+_PALAVRA_DE_PAGAMENTO_RE = re.compile(r"pag|quit|liquid|satisf|924", re.IGNORECASE)
+
+
 def _build_card_v4(parsed: dict, mov: "MovInput", card_cls=None, *,
                    sem_corpo: bool = False, classe: Optional[str] = None) -> dict:
     """Caminho v4 (fatos neutros): valida o card, injeta identidade pos-parse (mov_id/data
@@ -190,6 +199,12 @@ def _build_card_v4(parsed: dict, mov: "MovInput", card_cls=None, *,
         # A peticao inicial e peca de PARTE: ela PEDE a intimacao, e o pedido nao e o ato. O
         # campo vem herdado do card, e o prompt do 1P nao traz a regra dele (`_REGRAS_CRUS`).
         card_data["intimacao_pagamento_polo"] = card_data["intimacao_pagamento_parte"] = None
+    # O pagamento declarado só vale com o polo e o trecho dele, a âncora (como o `dispositivo` da decisão). Sem
+    # corpo não há trecho. A petição inicial e o ato do juízo não são a parte que declara o pagamento.
+    if (classe == "peticao" or sem_corpo or card_data.get("tipo_doc") in _NAO_DECLARAM_PAGAMENTO
+            or not card_data.get("pagamento_declarado_polo")
+            or not _PALAVRA_DE_PAGAMENTO_RE.search(card_data.get("pagamento_declarado_trecho") or "")):
+        card_data["pagamento_declarado_polo"] = card_data["pagamento_declarado_trecho"] = None
     # Os 2 nomes só valem com o que eles explicam: o resultado do recurso e o pedido julgado. As 2
     # travas acima zeram os 2 campos da decisão, e a petição não tem nenhum deles.
     decisao = card_data.get("decisao") or {}

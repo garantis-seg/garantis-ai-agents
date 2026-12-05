@@ -47,8 +47,8 @@ class TestOSchema:
 
     def test_r4_sentido_o_nome_vem_no_FIM_do_card(self):
         """Sob constrained decoding a ordem dos campos é a ordem da saída: no fim, os campos antigos
-        saem como antes."""
-        assert list(MovFactSheetCardV4.model_fields)[-2] == CAMPO
+        saem como antes. Depois dele, só o nome de quem pediu e os 2 do pagamento declarado."""
+        assert list(MovFactSheetCardV4.model_fields)[-4] == CAMPO
 
     def test_a_descricao_pede_o_nome_copiado_e_null_sem_ele(self):
         """O nome tirado dos polos seria palpite. O papel ('a apelante') não identifica ninguém."""
@@ -124,7 +124,7 @@ class TestOPedidoJulgado:
         f = MovFactSheetCardV4.model_fields[PEDIDO]
         assert f.default is None
         assert typing.get_args(f.annotation) == (str, type(None))
-        assert list(MovFactSheetCardV4.model_fields)[-1] == PEDIDO
+        assert list(MovFactSheetCardV4.model_fields)[-3] == PEDIDO  # depois, só o pagamento declarado
 
     def test_a_descricao_e_o_prompt_pedem_o_nome_copiado_e_null_sem_ele(self):
         desc = MovFactSheetCardV4.model_fields[PEDIDO].description
