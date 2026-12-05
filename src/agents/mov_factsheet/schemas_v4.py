@@ -351,6 +351,36 @@ class MovFactSheetCardV4(BaseModel):
             "PROCESSO. null com qualquer outra `natureza`."
         ),
     )
+    # A PARTE que diz que a dívida foi paga: o frontend-api lê os 2 campos do `summary` do card e dá o
+    # estado `pago` ao débito no `efeito_judicial` (§3.17), só com a palavra do credor da execução
+    # fiscal. Neutro como o `intimacao_pagamento_polo`: a LLM diz o polo, e o código decide. Sem bump
+    # de versão: card sem a chave = "não medido". O TRECHO é a âncora, como o `dispositivo` da
+    # decisão: sem ele, o card não afirma o pagamento (`_build_card_v4`).
+    pagamento_declarado_polo: Optional[Literal["ativo", "passivo"]] = Field(
+        default=None,
+        description=(
+            "Quando a PEÇA de uma PARTE (petição ou manifestação) DECLARA que a DÍVIDA cobrada foi "
+            "PAGA, QUITADA ou LIQUIDADA, ou PEDE a extinção da execução POR PAGAMENTO (art. 924, II, "
+            "do CPC): o POLO dessa parte ('ativo' OU 'passivo', neutro). Ache no CONTEXTO DO "
+            "PROCESSO em qual polo ela está. A quitação INTEIRA de uma das CDAs conta, com o número "
+            "dela no trecho. ⛔ null quando: o documento é do juízo (sentença, decisão, despacho: o "
+            "desfecho vai em `decisao`); a peça só PEDE prazo para pagar, anuncia ou pede "
+            "PARCELAMENTO, ou informa pagamento de PARTE do valor; o pagamento é só de custas, taxa "
+            "judiciária, despesas ou honorários; a peça trata da GARANTIA (seguro, fiança, depósito, "
+            "endosso, apólice); a palavra é de modelo ou de cláusula ('até a satisfação do crédito', "
+            "'sob pena de penhora'). ⛔ Não invente: sem o trecho que diz que a dívida foi paga, null."
+        ),
+    )
+    pagamento_declarado_trecho: Optional[str] = Field(
+        default=None,
+        description=(
+            "Com o `pagamento_declarado_polo`: o TRECHO LITERAL da peça que declara o pagamento ou "
+            "pede a extinção por pagamento, COPIADO, nunca parafraseado, até ~300 caracteres. "
+            "Inclua o NÚMERO da CDA ou do débito quando a peça o traz junto da declaração (ex.: 'a "
+            "CDA nº 1.319.582.650 encontra-se Liquidada, razão pela qual requer a extinção'). null "
+            "sempre que `pagamento_declarado_polo` for null."
+        ),
+    )
 
     @field_validator("decisao", "evento_garantia", "valores", mode="before")
     @classmethod

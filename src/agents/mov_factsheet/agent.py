@@ -190,6 +190,10 @@ def _build_card_v4(parsed: dict, mov: "MovInput", card_cls=None, *,
         # A peticao inicial e peca de PARTE: ela PEDE a intimacao, e o pedido nao e o ato. O
         # campo vem herdado do card, e o prompt do 1P nao traz a regra dele (`_REGRAS_CRUS`).
         card_data["intimacao_pagamento_polo"] = card_data["intimacao_pagamento_parte"] = None
+    # O pagamento declarado só vale com o trecho dele, a âncora (como o `dispositivo` da decisão). Sem
+    # corpo não há trecho, e a petição inicial é o pedido da ação, e não a notícia de um pagamento.
+    if classe == "peticao" or sem_corpo or not (card_data.get("pagamento_declarado_trecho") or "").strip():
+        card_data["pagamento_declarado_polo"] = card_data["pagamento_declarado_trecho"] = None
     # Os 2 nomes só valem com o que eles explicam: o resultado do recurso e o pedido julgado. As 2
     # travas acima zeram os 2 campos da decisão, e a petição não tem nenhum deles.
     decisao = card_data.get("decisao") or {}

@@ -121,7 +121,8 @@ def reduce_peca_cards(cards: list[dict]) -> dict:
       valor_causa_declarado/evidencia = o PAR do último chunk que declarou;
       debito_ou_credito/evidencia = o PAR do chunk de resposta mais forte (debito > credito >
       incerto), não o último;
-      objeto_da_acao/evidencia = o PAR do chunk de resposta mais forte (fiscal > incerto > outro).
+      objeto_da_acao/evidencia = o PAR do chunk de resposta mais forte (fiscal > incerto > outro);
+      pagamento_declarado_polo/trecho = o PAR do 1o chunk que traz o polo.
     Derivados (categoria/status/...) NÃO são reduzidos — re-derive no caller.
     """
     assert cards, "reduce sem cards"
@@ -132,6 +133,7 @@ def reduce_peca_cards(cards: list[dict]) -> dict:
         return (bool(d.get("transito_certificado")), d.get("natureza") is not None, bool(d.get("tem_decisao")))
 
     best_dec = max(cards, key=dec_score)
+    pago = next((c for c in cards if c.get("pagamento_declarado_polo")), {})
 
     eg = next((c.get("evento_garantia") for c in cards
                if (c.get("evento_garantia") or {}).get("tipo", "nenhum") != "nenhum"), None)
@@ -176,6 +178,9 @@ def reduce_peca_cards(cards: list[dict]) -> dict:
         # outro pedaço pode ser o de outro recurso ou o de outro pedido, citado no relatório.
         "recorrente_parte": best_dec.get("recorrente_parte"),
         "pedido_parte": best_dec.get("pedido_parte"),
+        # O polo e o trecho do pagamento declarado andam juntos: os 2 vêm do 1º pedaço que traz o polo.
+        "pagamento_declarado_polo": pago.get("pagamento_declarado_polo"),
+        "pagamento_declarado_trecho": pago.get("pagamento_declarado_trecho"),
     }
     if cards[0].get("data"):
         out["data"] = cards[0]["data"]
