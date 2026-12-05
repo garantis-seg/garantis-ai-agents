@@ -248,9 +248,10 @@ _REGRAS_CRUS = """=== REGRAS DOS CAMPOS CRUS (relate, NÃO julgue) ===
   são várias). null quando o ato não nomeia a parte ("intime-se a executada") e quando alguma das
   partes intimadas fica sem nome: não escreva o papel e não tire o nome do contexto do processo.
 - pagamento_declarado_polo: o POLO ('ativo'/'passivo') da PARTE cuja peça DECLARA a dívida PAGA,
-  QUITADA ou LIQUIDADA, ou PEDE a extinção POR PAGAMENTO (art. 924, II). null no ato do juízo, no
-  pedido de prazo ou de PARCELAMENTO, no pagamento de parte do valor, no pagamento só de custas ou
-  honorários, na peça sobre a GARANTIA e na palavra de modelo ("até a satisfação do crédito").
+  QUITADA ou LIQUIDADA, ou PEDE a extinção POR PAGAMENTO (art. 924, II). null no ato do juízo, na
+  petição inicial, no pedido de prazo ou de PARCELAMENTO, no pagamento de parte do valor, no
+  pagamento só de custas ou honorários, na peça sobre a GARANTIA e na palavra de modelo ("até a
+  satisfação do crédito"). Na quitação de só 1 das CDAs, o trecho traz o número dela: sem ele, null.
 - pagamento_declarado_trecho: com o polo acima, o TRECHO LITERAL que declara o pagamento, com o
   número da CDA quando a peça o traz. Sem o trecho, os 2 campos ficam null."""
 

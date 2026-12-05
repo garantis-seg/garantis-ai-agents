@@ -364,11 +364,12 @@ class MovFactSheetCardV4(BaseModel):
             "do CPC): o POLO dessa parte ('ativo' OU 'passivo', neutro). Ache no CONTEXTO DO "
             "PROCESSO em qual polo ela está. A quitação INTEIRA de uma das CDAs conta, com o número "
             "dela no trecho. ⛔ null quando: o documento é do juízo (sentença, decisão, despacho: o "
-            "desfecho vai em `decisao`); a peça só PEDE prazo para pagar, anuncia ou pede "
-            "PARCELAMENTO, ou informa pagamento de PARTE do valor; o pagamento é só de custas, taxa "
-            "judiciária, despesas ou honorários; a peça trata da GARANTIA (seguro, fiança, depósito, "
-            "endosso, apólice); a palavra é de modelo ou de cláusula ('até a satisfação do crédito', "
-            "'sob pena de penhora'). ⛔ Não invente: sem o trecho que diz que a dívida foi paga, null."
+            "desfecho vai em `decisao`); a peça é a petição inicial; a peça só PEDE prazo para pagar, "
+            "anuncia ou pede PARCELAMENTO, ou informa pagamento de PARTE do valor; a peça quita só 1 "
+            "das CDAs e não traz o número dela; o pagamento é só de custas, taxa judiciária, despesas "
+            "ou honorários; a peça trata da GARANTIA (seguro, fiança, depósito, endosso, apólice); a "
+            "palavra é de modelo ou de cláusula ('até a satisfação do crédito', 'sob pena de "
+            "penhora'). ⛔ Não invente: sem o trecho que diz que a dívida foi paga, null."
         ),
     )
     pagamento_declarado_trecho: Optional[str] = Field(
@@ -376,8 +377,7 @@ class MovFactSheetCardV4(BaseModel):
         description=(
             "Com o `pagamento_declarado_polo`: o TRECHO LITERAL da peça que declara o pagamento ou "
             "pede a extinção por pagamento, COPIADO, nunca parafraseado, até ~300 caracteres. "
-            "Inclua o NÚMERO da CDA ou do débito quando a peça o traz junto da declaração (ex.: 'a "
-            "CDA nº 1.319.582.650 encontra-se Liquidada, razão pela qual requer a extinção'). null "
+            "Inclua o NÚMERO da CDA ou do débito quando a peça o traz junto da declaração. null "
             "sempre que `pagamento_declarado_polo` for null."
         ),
     )
