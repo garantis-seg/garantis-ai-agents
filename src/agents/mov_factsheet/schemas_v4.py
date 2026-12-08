@@ -219,7 +219,12 @@ class EventoGarantiaV4(BaseModel):
     )
     motivo: Optional[str] = Field(
         default=None,
-        description="Quando tipo='recusa': motivo explícito (ex: 'valor insuficiente'). null caso contrário.",
+        description=(
+            "Quando tipo='recusa' ou 'reforco': o motivo explícito do ato. Na recusa, por que o "
+            "juízo rejeitou a garantia (ex: 'garantia inidônea'). No reforço, o que o juízo mandou "
+            "ajustar (ex: 'valor insuficiente', 'vigência menor que o parcelamento'). "
+            "null caso contrário."
+        ),
     )
     subtipo: Optional[Literal[
         "seguro_garantia", "fianca_bancaria", "carta_fianca",
