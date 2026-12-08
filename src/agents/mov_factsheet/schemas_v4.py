@@ -203,8 +203,13 @@ class EventoGarantiaV4(BaseModel):
     ] = Field(
         default="nenhum",
         description=(
-            "Evento envolvendo a garantia/apólice: 'apresentacao'/'aceitacao'/'recusa'/"
-            "'levantamento'(restituição AO privado)/'substituicao'/'reforco'; "
+            "Evento envolvendo a garantia/apólice: 'apresentacao'/'aceitacao'/"
+            "'levantamento'(restituição AO privado)/'substituicao'; "
+            "'recusa'=o juízo REJEITA a garantia: não a aceita, a declara inidônea ou manda "
+            "trocá-la por outra forma de garantia; "
+            "'reforco'=o juízo MANTÉM a garantia e manda complementar, renovar, retificar ou "
+            "adequar (valor, vigência, cláusula, endosso). "
+            "⛔ A ordem de AJUSTAR a garantia num prazo NÃO é 'recusa': é 'reforco'. "
             "'acionamento'=ordem de EXECUTAR/converter a garantia em pagamento (intime-se a "
             "garantidora a pagar/depositar); 'nenhum' quando a mov não trata de garantia. "
             "⛔ A intimação de uma PARTE (executado, devedor, exequente) para pagar ou depositar "
@@ -214,7 +219,12 @@ class EventoGarantiaV4(BaseModel):
     )
     motivo: Optional[str] = Field(
         default=None,
-        description="Quando tipo='recusa': motivo explícito (ex: 'valor insuficiente'). null caso contrário.",
+        description=(
+            "Quando tipo='recusa' ou 'reforco': o motivo explícito do ato. Na recusa, por que o "
+            "juízo rejeitou a garantia (ex: 'garantia inidônea'). No reforço, o que o juízo mandou "
+            "ajustar (ex: 'valor insuficiente', 'vigência menor que o parcelamento'). "
+            "null caso contrário."
+        ),
     )
     subtipo: Optional[Literal[
         "seguro_garantia", "fianca_bancaria", "carta_fianca",
