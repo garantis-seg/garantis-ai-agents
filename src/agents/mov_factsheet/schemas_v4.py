@@ -203,8 +203,13 @@ class EventoGarantiaV4(BaseModel):
     ] = Field(
         default="nenhum",
         description=(
-            "Evento envolvendo a garantia/apólice: 'apresentacao'/'aceitacao'/'recusa'/"
-            "'levantamento'(restituição AO privado)/'substituicao'/'reforco'; "
+            "Evento envolvendo a garantia/apólice: 'apresentacao'/'aceitacao'/"
+            "'levantamento'(restituição AO privado)/'substituicao'; "
+            "'recusa'=o juízo REJEITA a garantia: não a aceita, a declara inidônea ou manda "
+            "trocá-la por outra forma de garantia; "
+            "'reforco'=o juízo MANTÉM a garantia e manda complementar, renovar, retificar ou "
+            "adequar (valor, vigência, cláusula, endosso). "
+            "⛔ A ordem de AJUSTAR a garantia num prazo NÃO é 'recusa': é 'reforco'. "
             "'acionamento'=ordem de EXECUTAR/converter a garantia em pagamento (intime-se a "
             "garantidora a pagar/depositar); 'nenhum' quando a mov não trata de garantia. "
             "⛔ A intimação de uma PARTE (executado, devedor, exequente) para pagar ou depositar "
