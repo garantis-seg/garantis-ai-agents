@@ -415,8 +415,9 @@ class GeminiProvider(BaseLLMProvider):
         #
         # ⛔ Sem gate por NOME de modelo: whitelist de familia FALHA ABERTA quando a
         # cascade troca de familia, e o `thinking_budget` passa a ser DESCARTADO em
-        # silencio. O `try/except` logo abaixo ja e a protecao real contra SDK/modelo
-        # que rejeita ThinkingConfig (`tests/test_gemini_determinism.py` pega a forma).
+        # silencio. O `try/except` logo abaixo so cobre SDK sem ThinkingConfig: o modelo
+        # que recusa o parametro responde 400 do servidor. Quem sabe o que cada modelo
+        # aceita e o registro `garantis_shared.llm_models` (o Vision o consulta).
         #
         # A POLITICA de usar (ou nao) thinking e do CALLER, por papel, e e MEDIDA:
         #   L1 extracao -> budget=0. A/B 15 casos curados x N=3 em gemini-3.5-flash:

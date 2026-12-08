@@ -20,6 +20,8 @@ import logging
 import time
 from typing import Any, Literal, Optional
 
+from garantis_shared.llm_models import pensamento_zero_com_pdf
+
 logger = logging.getLogger(__name__)
 
 ModelVariant = Literal["text", "vision"]
@@ -262,11 +264,11 @@ async def call_vision_l1(
         config_kwargs["response_schema"] = response_schema
     if max_tokens:
         config_kwargs["max_output_tokens"] = max_tokens
-    if thinking_budget == 0:
-        try:
-            config_kwargs["thinking_config"] = types.ThinkingConfig(thinking_budget=0)
-        except Exception:
-            pass
+    # O parâmetro que desliga o raciocínio com PDF muda por modelo: o errado dá 400 a TODA
+    # chamada, e o fallback pro texto esconde a recusa. Quem sabe qual serve é o registro.
+    zero = pensamento_zero_com_pdf(model) if thinking_budget == 0 else None
+    if zero:
+        config_kwargs["thinking_config"] = types.ThinkingConfig(**zero)
     if seed is not None and temperature is not None:
         config_kwargs["seed"] = seed
     # Labels de cobranca (so Vertex): este caminho monta o config A MAO, entao o que
@@ -282,7 +284,8 @@ async def call_vision_l1(
     logger.info(
         f"[VisionL1] Calling Gemini Vision inline: {len(pdf_parts)} de "
         f"{len(pdf_bytes_list)} PDFs, sum_solicitado="
-        f"{sum(len(b) for b in pdf_bytes_list)} bytes, model={model}"
+        f"{sum(len(b) for b in pdf_bytes_list)} bytes, model={model}, "
+        f"thinking={zero or 'padrao'}"
     )
 
     response = await client.aio.models.generate_content(
@@ -619,9 +622,9 @@ async def call_l1_with_vision_fallback(
                 gate_out["n_falha_vision"] = len(pdf_bytes_list)
                 gate_out["erro_vision"] = f"{type(exc).__name__}: {exc}"[:300]
             logger.warning(
-                "VISION_CALL_FAIL %s n_aprovados=%d n_nao_enviados_cap=%s erro=%r;"
+                "VISION_CALL_FAIL %s modelo=%s n_aprovados=%d n_nao_enviados_cap=%s erro=%r;"
                 " fallback pra text-only",
-                log_label, len(pdf_bytes_list),
+                log_label, model, len(pdf_bytes_list),
                 (gate_out or {}).get("n_nao_enviados_cap"), exc,
             )
         finally:
