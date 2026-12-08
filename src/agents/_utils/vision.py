@@ -20,7 +20,7 @@ import logging
 import time
 from typing import Any, Literal, Optional
 
-from garantis_shared.llm_models import aceita_thinking_budget_com_pdf
+from garantis_shared.llm_models import pensamento_zero_com_pdf
 
 logger = logging.getLogger(__name__)
 
@@ -264,10 +264,11 @@ async def call_vision_l1(
         config_kwargs["response_schema"] = response_schema
     if max_tokens:
         config_kwargs["max_output_tokens"] = max_tokens
-    # O modelo que recusa `thinking_budget` com PDF responde 400 a TODA chamada, e o
-    # fallback pro texto esconde a recusa. Quem sabe qual modelo aceita é o registro.
-    if thinking_budget == 0 and aceita_thinking_budget_com_pdf(model):
-        config_kwargs["thinking_config"] = types.ThinkingConfig(thinking_budget=0)
+    # O parâmetro que desliga o raciocínio com PDF muda por modelo: o errado dá 400 a TODA
+    # chamada, e o fallback pro texto esconde a recusa. Quem sabe qual serve é o registro.
+    zero = pensamento_zero_com_pdf(model) if thinking_budget == 0 else None
+    if zero:
+        config_kwargs["thinking_config"] = types.ThinkingConfig(**zero)
     if seed is not None and temperature is not None:
         config_kwargs["seed"] = seed
     # Labels de cobranca (so Vertex): este caminho monta o config A MAO, entao o que
@@ -283,7 +284,8 @@ async def call_vision_l1(
     logger.info(
         f"[VisionL1] Calling Gemini Vision inline: {len(pdf_parts)} de "
         f"{len(pdf_bytes_list)} PDFs, sum_solicitado="
-        f"{sum(len(b) for b in pdf_bytes_list)} bytes, model={model}"
+        f"{sum(len(b) for b in pdf_bytes_list)} bytes, model={model}, "
+        f"thinking={zero or 'padrao'}"
     )
 
     response = await client.aio.models.generate_content(
