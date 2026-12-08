@@ -85,6 +85,19 @@ class TestOAcionamento:
         assert "NÃO é" in trecho.split("- intimacao_pagamento_polo", 1)[0]
 
 
+class TestAExigencia:
+    def test_a_ordem_de_ajustar_a_garantia_e_reforco_e_nao_recusa(self):
+        """A ordem de complementar, renovar ou retificar a garantia num prazo é `reforco`. Como
+        `recusa`, ela subia a faixa pelo piso da garantia recusada."""
+        desc = EventoGarantiaV4.model_fields["tipo"].description
+        assert "NÃO é 'recusa': é 'reforco'" in desc
+
+    def test_o_motivo_vale_para_o_reforco(self):
+        """Um `motivo` só da recusa puxaria de volta para `recusa` o ato que traz um motivo, e o
+        reforço sairia sem dizer o que o juízo mandou ajustar."""
+        assert "'reforco'" in EventoGarantiaV4.model_fields["motivo"].description
+
+
 class TestAPecaChunkada:
     @pytest.mark.parametrize("posicao", [0, 1, 2])
     def test_o_reduce_guarda_o_campo_de_qualquer_pedaco(self, posicao):
