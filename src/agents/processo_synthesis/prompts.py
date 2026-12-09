@@ -578,15 +578,21 @@ acordo, desistencia da Fazenda) — raras em Tomador-autor.
    MISTA. Depois da anulacao, a nova sentenca ou acordao de merito passa a ser a
    decisao_vigente (mantenha anulacao_data).
 
-   DECADENCIA OU PRESCRICAO AFASTADA: a decadencia e a prescricao sao MERITO (CPC art.
-   487, II). A sentenca ou o acordao (inclusive a decisao do relator) que AFASTA a
-   decadencia ou a prescricao do CREDITO COBRADO do Tomador e manda a execucao seguir
-   DECIDE O MERITO contra ele, mesmo que nao julgue as outras teses. NAO e interlocutoria
-   nem ANULACAO: use a natureza de merito contra o Tomador (improcedente nos embargos e na
-   anulatoria, procedente na execucao fiscal) e sentido=desfavoravel. Se ela reforma a
-   sentenca que tinha reconhecido a decadencia ou a prescricao, ela passa a ser a
-   decisao_vigente. A decisao de 1o grau que so rejeita a excecao de pre-executividade
-   fica fora desta regra.
+   DECADENCIA OU PRESCRICAO AFASTADA: a sentenca ou o acordao (inclusive a decisao do
+   relator) que AFASTA a decadencia ou a prescricao do CREDITO COBRADO do Tomador e
+   manda a execucao seguir DECIDE O MERITO contra ele (CPC art. 487, II). NAO e
+   interlocutoria: use a natureza de merito contra o Tomador (improcedente nos embargos,
+   procedente na execucao fiscal) e sentido=desfavoravel. Se ela reforma a sentenca que
+   tinha reconhecido a decadencia ou a prescricao, ela passa a ser a decisao_vigente.
+   Esta regra NAO vale para:
+   - o acordao que afasta a decadencia ou a prescricao e DEVOLVE os autos para julgar
+     as outras teses: siga a ANULACAO;
+   - o acordao que tambem acolhe outra tese do Tomador em parte: use
+     parcialmente_procedente e sentido=parcial;
+   - a decisao que so rejeita a excecao de pre-executividade, em 1o grau ou mantida
+     em agravo;
+   - a decadencia ou a prescricao da acao do proprio Tomador (anulatoria, mandado de
+     seguranca): quando afastada, ela e a favor dele.
 
    - sentido: favoravel | desfavoravel | parcial | neutro (DO PONTO DE VISTA DO TOMADOR;
      aplique a REGRA DE LEITURA DE POLOS acima — NAO assuma Fazenda=autor por default)
@@ -684,8 +690,9 @@ decisao_vigente.sentido NAO deve oscilar por movs procedurais recentes (REGRA E)
 DECISAO MISTA (merito contra o Tomador + extincao de outra parte): vale o merito.
 ANULACAO da sentenca que devolve os autos sem julgar o merito: natureza=null e
 anulacao_data = a data do acordao (null na causa madura e na anulacao de um capitulo).
-DECADENCIA OU PRESCRICAO DO CREDITO COBRADO afastada por sentenca ou acordao: merito
-contra o Tomador, NAO interlocutoria.
+DECADENCIA OU PRESCRICAO DO CREDITO COBRADO afastada, com ordem de a execucao seguir:
+merito contra o Tomador, NAO interlocutoria. Fora: devolucao dos autos, outra tese
+acolhida em parte, excecao de pre-executividade e acao do proprio Tomador.
 Embargos de declaracao e contrarrazoes NAO tornam recorrida=true.
 Antes de transito_certificado=true: houve suspensao-de-merito / anulacao / reativacao
 DEPOIS da decisao? Se sim, transito=false (REGRA DE SUSPENSAO E TRANSITO). Suspensao-de-

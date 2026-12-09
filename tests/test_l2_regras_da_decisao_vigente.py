@@ -65,28 +65,26 @@ def test_l2_anulacao_devolve_o_estagio_e_da_a_data():
 
 
 def test_l2_decadencia_ou_prescricao_do_credito_afastada_decide_o_merito():
-    """A decadencia e a prescricao sao merito (CPC art. 487, II). O caso: o acordao do TRF3 de
-    23/10/2026 nos embargos 50019879720244036119 afastou a decadencia que a sentenca tinha
-    reconhecido e mandou a execucao seguir. O L2 o lia como interlocutoria, e o piso da regra 17
-    segurava a faixa em Medio. A regra vale so para o credito cobrado do Tomador: a prescricao
-    da anulatoria do proprio Tomador, quando afastada, e a favor dele."""
-    req = ProcessoSynthesisRequest(
-        processo_numero="50019879720244036119", classe="EMBARGOS A EXECUCAO FISCAL",
-        tipo_judicial="fiscal", apolices=[],
-        mov_factsheets=[MovFactSheetMin(
-            mov_id="m1", data="2026-10-23", categoria="acordao", relevancia_merito="alta",
-            resumo_ato="Acordao que deu provimento a apelacao da Fazenda, afastou a decadencia "
-                       "reconhecida na sentenca e determinou o prosseguimento da execucao.")],
-    )
-    p = build_processo_synthesis_prompt(req)
+    """Afastar a decadencia ou a prescricao do credito cobrado e mandar a execucao seguir e
+    merito contra o Tomador (CPC art. 487, II), e nao interlocutoria. Lida como interlocutoria,
+    a decisao cai no piso da regra 17, e a faixa fica em Medio em vez de Alto. Os 4 casos de
+    fora evitam o Alto falso: a devolucao dos autos, a outra tese acolhida em parte, a excecao
+    de pre-executividade e a acao do proprio Tomador, em que a prescricao afastada o favorece."""
+    p = _prompt()
     secao = _secao_decisao_vigente(p)
     regra = secao[secao.index("DECADENCIA OU PRESCRICAO AFASTADA:"):secao.index("- sentido:")]
-    assert "sao MERITO (CPC art.\n   487, II)" in regra
-    assert "do CREDITO COBRADO do Tomador e manda a execucao seguir" in regra
-    assert "NAO e interlocutoria" in regra and "sentido=desfavoravel" in regra
-    assert "excecao de pre-executividade\n   fica fora desta regra" in regra
-    assert "DECADENCIA OU PRESCRICAO DO CREDITO COBRADO afastada" in _lembrete(p)
-    assert "afastou a decadencia" in p   # o acordao do caso chega ao prompt
+    assert "do CREDITO COBRADO do Tomador e\n   manda a execucao seguir DECIDE O MERITO contra ele" in regra
+    assert "(improcedente nos embargos,\n   procedente na execucao fiscal) e sentido=desfavoravel" in regra
+    assert "ela passa a ser a decisao_vigente" in regra
+    fora = regra[regra.index("Esta regra NAO vale para:"):]
+    assert "DEVOLVE os autos para julgar\n     as outras teses: siga a ANULACAO" in fora
+    assert "parcialmente_procedente e sentido=parcial" in fora
+    assert "em 1o grau ou mantida\n     em agravo" in fora
+    assert "acao do proprio Tomador" in fora and "ela e a favor dele" in fora
+    lembrete = _lembrete(p)
+    assert "afastada, com ordem de a execucao seguir:\nmerito contra o Tomador, NAO interlocutoria" in lembrete
+    assert ("Fora: devolucao dos autos, outra tese\nacolhida em parte, excecao de pre-executividade "
+            "e acao do proprio Tomador") in lembrete
 
 
 def test_l2_embargos_de_declaracao_nao_sao_recurso_pendente():
