@@ -6,6 +6,7 @@ import json
 from types import SimpleNamespace
 
 import pytest
+from fastapi import HTTPException
 
 from src.agents.merito_synthesis import redacao
 from src.agents.merito_synthesis.prompts import (
@@ -117,11 +118,16 @@ _CARD = {"justificativa": _LIMPO, "proximos_passos_provaveis": ["Aguardar a sent
     ([{"justificativa": _COM_NIVEL}, {"justificativa": _SEM_ACENTO}], ["nivel"], "llm_retry", _SEM_ACENTO),
     ([{"justificativa": _SEM_ACENTO}, {"justificativa": _COM_NIVEL}], ["sem_acento"], "llm", _SEM_ACENTO),
     ([{"justificativa": _SEM_ACENTO}, "nao e json"], ["sem_acento"], "llm", _SEM_ACENTO),
+    ([{"justificativa": _SEM_ACENTO}, {"justificativa": " "}], ["sem_acento"], "llm", _SEM_ACENTO),
     ([{"justificativa": _SEM_ACENTO}, TimeoutError()], ["sem_acento"], "llm", _SEM_ACENTO),
+    # a resposta que nem e JSON e a que nao traz a justificativa tambem voltam ao modelo
+    (["nao e json", {}], ["sem_texto"], "llm_retry", _LIMPO),
+    ([{"justificativa": None}, {}], ["sem_texto"], "llm_retry", _LIMPO),
     # sem texto que sirva, a justificativa volta vazia: e o que o motor le como falha do passe
     ([{"justificativa": _COM_NIVEL}] * 2, ["nivel"], "sem_texto", ""),
-    ([{"justificativa": _COM_NIVEL}, TimeoutError()], ["nivel"], "sem_texto", ""),
-    (["nao e json"], [], "sem_texto", ""),
+    (["nao e json"] * 2, ["sem_texto"], "sem_texto", ""),
+    # o retry que cai na rede, sem 1o texto que sirva, sobe: o cliente do motor tenta de novo
+    ([{"justificativa": _COM_NIVEL}, TimeoutError()], None, None, None),
 ])
 def test_o_texto_com_defeito_volta_ao_modelo(monkeypatch, respostas, cats, fonte, texto):
     prompts = []
@@ -136,7 +142,13 @@ def test_o_texto_com_defeito_volta_ao_modelo(monkeypatch, respostas, cats, fonte
                                    input_tokens=1, output_tokens=1, metadata={"cost_usd": 1})
 
     monkeypatch.setattr(redacao, "create_provider", lambda _: _Provider())
-    r = asyncio.run(redacao_merito_synthesis_endpoint(RedacaoRequest(merito_id=1, risco_final="Baixo")))
+    chama = redacao_merito_synthesis_endpoint(RedacaoRequest(merito_id=1, risco_final="Baixo"))
+    if fonte is None:
+        with pytest.raises(HTTPException) as erro:
+            asyncio.run(chama)
+        assert erro.value.status_code == 500 and len(prompts) == len(respostas)
+        return
+    r = asyncio.run(chama)
     assert (r.prose_source, r.card.justificativa, r.prose_leak_cats) == (fonte, texto, cats)
     assert len(prompts) == len(respostas)
     assert r.usage["cost_usd"] == sum(not isinstance(x, Exception) for x in respostas)

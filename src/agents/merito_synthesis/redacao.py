@@ -4,9 +4,10 @@ O motor decide o risco e escreve a frase dele, com o motivo da regra. Este passe
 os FATOS, sem o nivel. O prompt pede que o texto nao contradiga a frase, e nenhum codigo
 confere isso.
 
-Guard runtime (prose_lint): se a saida vaza jargao List-B, ou se o texto da tela fala do
-nivel ou vem sem acento, 1 retry ecoando os trechos. Sem texto que sirva, o card volta vazio:
-o materializer e o dono da falha (o aviso na tela e o card refeito no proximo cascade).
+Guard runtime (prose_lint): se a saida vaza jargao List-B ou vem sem justificativa, ou se o
+texto da tela fala do nivel ou vem sem acento, 1 retry ecoando os trechos. Sem texto que sirva,
+o card volta vazio: o materializer e o dono da falha (o aviso na tela e o card refeito no
+proximo cascade).
 
 Espelha agent.classify_merito_synthesis (mesmo provider/temp0/thinking0), mas
 prompt menor (sem matriz de decisao) -> mais barato e rapido.
@@ -40,8 +41,11 @@ _PROSE_FIELDS = (
 # ── Guard helpers ──────────────────────────────────────────────────────────
 
 
-def _lint_card(card: dict) -> list[tuple[str, str]]:
-    """O lint de cada campo de prosa. A tela mostra a justificativa e os proximos passos."""
+def _lint_card(card: Optional[dict]) -> list[tuple[str, str]]:
+    """O lint de cada campo de prosa. A tela mostra a justificativa e os proximos passos.
+    A resposta sem justificativa, ou que nem e JSON, tambem e defeito."""
+    if not card or not (card.get("justificativa") or "").strip():
+        return [("sem_texto", "justificativa vazia")]
     tela = [card.get("justificativa"), *(card.get("proximos_passos_provaveis") or [])]
     outros = [card.get(f) for f in _PROSE_FIELDS if f != "justificativa"]
     return [v for t in tela for v in prose_lint.lint_tela(t)] + prose_lint.lint_fields(*outros)
@@ -63,7 +67,7 @@ def _corrective_block(viols: list[tuple[str, str]]) -> str:
 
 def _serve(card: Optional[dict]) -> bool:
     """O texto vai a tela se o unico defeito dele e um acento."""
-    return card is not None and {c for c, _ in _lint_card(card)} <= {"sem_acento"}
+    return {c for c, _ in _lint_card(card)} <= {"sem_acento"}
 
 
 # ── Main entry ─────────────────────────────────────────────────────────────
@@ -125,7 +129,7 @@ async def redact_merito_synthesis(
     cached_tok += u["cached_tokens"]
 
     prose_source = "llm"
-    viols = _lint_card(card) if card is not None else []
+    viols = _lint_card(card)
     if viols:
         leak_cats = sorted({c for c, _ in viols})
         logger.info(
@@ -135,6 +139,8 @@ async def redact_merito_synthesis(
         try:
             novo, raw2, u2 = await _call_llm(llm_provider, prompt + "\n\n" + _corrective_block(viols), model)
         except Exception as e:  # noqa: BLE001 — o 1o texto ainda pode servir
+            if not _serve(card):
+                raise  # falha de rede: a rota responde 500, e o cliente tenta de novo
             logger.warning("REDACAO_RETRY_FAIL merito_id=%s: %r", request.merito_id, e)
         else:
             in_tok += u2["input_tokens"]
@@ -146,7 +152,7 @@ async def redact_merito_synthesis(
     if not _serve(card):
         logger.warning(
             "L3_PROSE_SEM_TEXTO merito_id=%s risco=%s cause=%s",
-            request.merito_id, request.risco_final, ",".join(leak_cats) or "parse_fail",
+            request.merito_id, request.risco_final, ",".join(leak_cats),
         )
         card, prose_source = {}, "sem_texto"
 
