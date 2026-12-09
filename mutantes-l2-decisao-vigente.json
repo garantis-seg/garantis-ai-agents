@@ -58,5 +58,59 @@
   "default=None, description=\"YYYY-MM-DD do acordao que anulou a sentenca, ou null\",",
   "default=None, description=\"YYYY-MM-DD do acordao que anulou ou cassou a sentenca e devolveu os autos sem julgar o merito (regra 4). null sem anulacao, na causa madura e na anulacao de so um capitulo.\",",
   "10. a descricao do campo volta a ser longa (trava o decoder)"
+ ],
+ [
+  "src/agents/processo_synthesis/prompts.py",
+  "(improcedente nos embargos,\n   procedente na execucao fiscal)",
+  "(procedente nos embargos,\n   improcedente na execucao fiscal)",
+  "11. o mapa de natureza da decadencia afastada se inverte"
+ ],
+ [
+  "src/agents/processo_synthesis/prompts.py",
+  "do CREDITO COBRADO do Tomador e\n   manda a execucao seguir DECIDE",
+  "do CREDITO COBRADO do Tomador\n   DECIDE",
+  "12. a regra da decadencia afastada perde a condicao de a execucao seguir"
+ ],
+ [
+  "src/agents/processo_synthesis/prompts.py",
+  "Se ela reforma a sentenca que\n   tinha reconhecido a decadencia ou a prescricao, ela passa a ser a decisao_vigente.",
+  "",
+  "13. o acordao que reforma a sentenca deixa de ser a decisao_vigente"
+ ],
+ [
+  "src/agents/processo_synthesis/prompts.py",
+  "   - o acordao que afasta a decadencia ou a prescricao e DEVOLVE os autos para julgar\n     as outras teses: siga a ANULACAO;\n",
+  "",
+  "14. a devolucao dos autos volta a contar como merito contra o Tomador"
+ ],
+ [
+  "src/agents/processo_synthesis/prompts.py",
+  "   - o acordao que tambem acolhe outra tese do Tomador em parte: use\n     parcialmente_procedente e sentido=parcial;\n",
+  "",
+  "15. a outra tese acolhida em parte volta a dar desfavoravel"
+ ],
+ [
+  "src/agents/processo_synthesis/prompts.py",
+  "em 1o grau ou mantida\n     em agravo",
+  "em 1o grau",
+  "16. o agravo que mantem a rejeicao da excecao volta a contar como merito"
+ ],
+ [
+  "src/agents/processo_synthesis/prompts.py",
+  "   - a decadencia ou a prescricao da acao do proprio Tomador (anulatoria, mandado de\n     seguranca): quando afastada, ela e a favor dele.",
+  "",
+  "17. a acao do proprio Tomador perde o contraexemplo"
+ ],
+ [
+  "src/agents/processo_synthesis/prompts.py",
+  "merito contra o Tomador, NAO interlocutoria. Fora:",
+  "merito a favor do Tomador, NAO interlocutoria. Fora:",
+  "18. o lembrete da decadencia afastada inverte o lado"
+ ],
+ [
+  "src/agents/processo_synthesis/prompts.py",
+  "afastada, com ordem de a execucao seguir:\nmerito",
+  "afastada:\nmerito",
+  "19. o lembrete da decadencia afastada perde a condicao de a execucao seguir"
  ]
 ]
