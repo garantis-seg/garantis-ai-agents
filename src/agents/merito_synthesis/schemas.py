@@ -499,8 +499,8 @@ class RedacaoResponse(BaseModel):
     llm_raw_prompt: Optional[str] = None
     prompt_version: Optional[str] = None
     usage: Optional[dict[str, Any]] = None
-    # Diagnostico do guard: 'llm' (passou limpo), 'llm_retry' (vazou 1x, retry
-    # limpou) ou 'template' (vazou 2x -> fallback determ.). prose_leak_cats =
+    # Diagnostico do guard: 'llm' (o 1o texto), 'llm_retry' (vazou 1x, retry
+    # limpou) ou 'sem_texto' (nenhum serviu, e o card volta vazio). prose_leak_cats =
     # categorias que vazaram no 1o output (telemetria de vazamento).
-    prose_source: Literal["llm", "llm_retry", "template"] = "llm"
+    prose_source: Literal["llm", "llm_retry", "sem_texto"] = "llm"
     prose_leak_cats: list[str] = Field(default_factory=list)

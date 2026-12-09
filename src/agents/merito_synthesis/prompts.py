@@ -1493,7 +1493,7 @@ def build_redacao_prompt(req: RedacaoRequest) -> str:
 
     O motor decide a faixa pelas regras e escreve a frase dela, com o motivo da regra. Com o nivel
     na mao e sem a regra, o modelo procura um motivo nos fatos, e o fato mais comum e o aceite da
-    garantia, que nao muda a faixa. Por isso o nivel nao entra no prompt."""
+    garantia, que nao muda a faixa. Por isso a faixa do conexo nao entra no prompt."""
     intro = (
         "Voce e analista juridico-securitario brasileiro especializado em SEGURO\n"
         "GARANTIA JUDICIAL. Sua tarefa e CONTAR OS FATOS dos processos abaixo para um\n"

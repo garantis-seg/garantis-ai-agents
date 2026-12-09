@@ -4,8 +4,8 @@ Co-located with the filter it mirrors: change the filter's List-B, change this.
 
 0 violations = prose passes the objective gate (the "faz sentido" coherence is a
 separate, LLM/human judgment). Cheap, no LLM. Used as:
-  1. runtime guard — redacao.redact_merito_synthesis retries then falls back to a
-     deterministic template when lint() != [];
+  1. runtime guard — redacao.redact_merito_synthesis retries, then returns an empty
+     card when lint() != [];
   2. telemetria — leak categories logged per cascade (L3_PROSE_LEAK);
   3. CI gate — tests/test_prose_lint.py runs the demo() corpus.
 
