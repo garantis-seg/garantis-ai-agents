@@ -50,6 +50,21 @@ def lint(text):
     return viols
 
 
+# O nivel do risco. Fica de fora o "risco" do processo civil ("risco de dano", "risco ao resultado").
+_NIVEL = re.compile(r"[^.\n]{0,60}\brisco\b(?! (?:de (?!acionamento)|ao resultado))[^.\n]{0,40}", re.I)
+# Palavras que sempre levam acento. Em CAIXA ALTA elas passam: sao o nome da empresa, como veio do cadastro.
+_SEM_ACENTO = re.compile(
+    r"\b(?:\w+(?:ao|oes)|[Aa]p(?:olices?|os)|[Jj]uizo|[Mm]erito|[Cc]reditos?|[Dd]ebitos?|[Ii]nstancia"
+    r"|[Ss]entencas?|[Tt]ributari[oa]s?|\w*favoravel)\b")
+
+
+def lint_tela(text):
+    """lint() + os 2 defeitos que so contam no texto que a tela mostra: o modelo fala do nivel do risco,
+    que o motor escreve a partir da regra, ou escreve sem os acentos."""
+    return lint(text) + [(cat, m.group(0)) for cat, pat in (("nivel", _NIVEL), ("sem_acento", _SEM_ACENTO))
+                         for m in pat.finditer(text or "")]
+
+
 def is_clean(text):
     return not lint(text)
 

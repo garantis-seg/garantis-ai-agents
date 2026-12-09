@@ -1452,54 +1452,67 @@ def build_prompt_and_version(
 
 
 # ─── L2 PROSA — passe de redacao ───────────────────────────────────────────
-# "Codigo decide o risco, LLM redige." O risco entra FIXO; este prompt so
-# verbaliza a prosa. Reusa os _build_*_block de FATOS do L3 (NAO os blocos de
-# DECISAO: matriz, escala, protocolo, consistency — o passe nao re-decide) +
-# _build_filtro_redacao() VERBATIM como ultima coisa (recency anchor).
+# O codigo decide o risco e escreve a frase dele, com o motivo da regra. O LLM conta os
+# fatos. Reusa os _build_*_block de FATOS do L3 (NAO os blocos de DECISAO: matriz, escala,
+# protocolo, consistency) + o filtro de redacao do L3, sem os trechos que ensinam o nivel.
 # A justificativa pede tags inline `[frase](CNJ)` (igual ao L3), com instrucao
 # NEGATIVA + par CERTO/ERRADO: sem eles a tag sai com o CNJ DENTRO do colchete e o
-# front linka o proprio numero do processo (o leitor ja esta nele) em vez do FATO que
-# sustenta a banda.
-#   ⚠️ Este passe NAO decide risco e NAO entra no seed (risco_final chega fixo) —
+# front linka o proprio numero do processo (o leitor ja esta nele) em vez do FATO.
+#   ⚠️ Este passe NAO decide risco e NAO entra no seed —
 #   mexer aqui e score-neutro. O item 12 do prompt PRINCIPAL tem o mesmo defeito, mas
 #   la o prompt entra no seed (agent.py: seed_for(..., prompt)) e mudar muda a banda:
 #   fica pra um PR separado, com OK explicito.
-REDACAO_PROMPT_VERSION = "redacao.v1.3"
+REDACAO_PROMPT_VERSION = "redacao.v1.4"
 
-_RISCO_POR_EXTENSO = {
-    "Baixo": "baixo", "Medio": "medio", "Alto": "alto", "Altissimo": "altissimo",
+# (trecho do filtro que ensina a escrever o nivel, o que entra no lugar).
+# ponytail: o filtro tambem esta no prompt do L3, que entra no seed e fica byte a byte igual. Quando
+# a chamada grande do L3 sair, os trechos mudam no proprio filtro, e esta tabela morre.
+_FILTRO_SEM_NIVEL = (
+    ('- O nivel de risco em portugues: "risco Alto / Medio / Baixo".\n', ""),
+    (' Para "piso\n'
+     '  minimo de risco Medio" escreva "o conjunto de fatores sustenta, no minimo,\n'
+     '  risco Medio" (sem nomear mecanismo). Em vez de "conforme o protocolo de risco\n'
+     '  base" escreva "pela analise dos elementos do caso" ou simplesmente afirme o\n'
+     '  risco sem citar protocolo nenhum.', ""),
+    ('pendente de apelacao. A apolice foi aceita. O risco\n'
+     'e Medio." — acessivel a advogado E nao-advogado,',
+     'pendente de apelacao." — acessivel a\nadvogado E nao-advogado,'),
+    ('"A baixa perspectiva de exito das teses, somada a fase recursal sem\n'
+     '           decisao definitiva, sustenta um risco no minimo Medio de acionamento."',
+     '"A perspectiva de exito das teses e baixa, e a decisao ainda nao e\n'
+     '           definitiva."'),
+)
+_ACIONADA = {
+    "ordem_judicial": "o juízo mandou acionar a garantia",
+    "seguradora_paga": "a seguradora pagou ou se dispôs a pagar",
 }
 
 
 def build_redacao_prompt(req: RedacaoRequest) -> str:
-    """Prompt do passe de redacao: o risco JA foi decidido (req.risco_final) e
-    entra como FATO IMUTAVEL; a tarefa e SO escrever a prosa que o explica.
+    """Prompt do passe de redacao: o modelo conta os FATOS, e nao fala do nivel.
 
-    Consistencia risco<->prosa garantida por construcao: o LLM nao classifica,
-    so verbaliza. Reusa o filtro do socio (_build_filtro_redacao) VERBATIM.
-    """
-    risco = req.risco_final
-    risco_lc = _RISCO_POR_EXTENSO.get(risco, risco.lower())
+    O motor decide a faixa pelas regras e escreve a frase dela, com o motivo da regra. Com o nivel
+    na mao e sem a regra, o modelo procura um motivo nos fatos, e o fato mais comum e o aceite da
+    garantia, que nao muda a faixa. Por isso o nivel nao entra no prompt."""
     intro = (
         "Voce e analista juridico-securitario brasileiro especializado em SEGURO\n"
-        "GARANTIA JUDICIAL. O risco de acionamento da apolice deste merito JA FOI\n"
-        f"DECIDIDO por analise previa: **risco = {risco}**. Este valor e IMUTAVEL.\n"
-        "\n"
-        "Sua tarefa NAO e classificar nem recalcular o risco — e ESCREVER a\n"
-        f"justificativa que explica, a partir dos FATOS abaixo, por que o risco e {risco}.\n"
-        "Se os fatos parecerem apontar outro nivel, descreva os CONTRAPESOS reais que\n"
-        f"sustentam {risco} (ex: recurso com efeito suspensivo, garantia ja aceita,\n"
-        "tese ainda em aberto) — NUNCA invente fato e NUNCA contradiga o risco dado."
+        "GARANTIA JUDICIAL. Sua tarefa e CONTAR OS FATOS dos processos abaixo para um\n"
+        "advogado. So os fatos: voce nao classifica, nao avalia e nao conclui nada.\n"
+        "NUNCA invente fato."
     )
     tarefa = (
         "=== O QUE ESCREVER (campos de prosa) ===\n"
         "Emita JSON com estes campos, todos em portugues juridico AMIGAVEL e\n"
-        "ACESSIVEL (advogado de seguradora le isto), com gramatica correta e sem\n"
-        "infantilizar:\n"
-        f"  - justificativa: 2-4 paragrafos. (1) estado factual: qual processo carrega\n"
-        "    a decisao mais decisiva e seu sentido pro tomador; (2) aspectos suportivos\n"
-        "    (apolice aceita? CDAs? RJ?); (3) por que o risco e\n"
-        f"    {risco} e nao o nivel adjacente.\n"
+        "ACESSIVEL (advogado de seguradora le isto), com gramatica correta, com TODOS OS\n"
+        "ACENTOS (execução, decisão, juízo, não, é) e sem infantilizar:\n"
+        "  - justificativa: 2 parágrafos, só com fatos. (1) A decisão mais decisiva: o\n"
+        "    processo, o que o juízo decidiu, a data e o sentido para o tomador. Sem decisão\n"
+        "    de mérito, diga isso e diga a fase do processo. (2) O que ainda falta decidir\n"
+        "    (recurso, instrução, acordo, pagamento) e os fatos de contexto (garantia, CDAs,\n"
+        "    recuperação judicial). Termine no último fato, sem parágrafo de conclusão.\n"
+        "    O aceite da garantia é um fato do estágio: diga o que o juízo fez e a data.\n"
+        "      SIM: Em 12/03/2025, o juízo aceitou a apólice e suspendeu a execução.\n"
+        "      NÃO: A apólice aceita afasta a cobrança imediata e dá segurança ao caso.\n"
         "    MARQUE cada decisao/evento decisivo INLINE como link markdown\n"
         "    `[frase do evento](CNJ mascarado)`, no lugar onde a frase aparece (o front\n"
         "    renderiza o link).\n"
@@ -1512,24 +1525,37 @@ def build_redacao_prompt(req: RedacaoRequest) -> str:
         "    5083114-60.2025.4.04.7100, ...') — util quando ha varios processos.\n"
         "\n"
         "    CERTO (o link cai no FATO):\n"
-        "      A decisao vigente, proferida em 19/07/2023, [indeferiu o pedido de tutela\n"
-        "      antecipada, mantendo a exigibilidade do credito](5018681-38.2023.4.03.6100).\n"
+        "      A decisão vigente, proferida em 19/07/2023, [indeferiu o pedido de tutela\n"
+        "      antecipada, mantendo a exigibilidade do crédito](5018681-38.2023.4.03.6100).\n"
         "\n"
         "    ERRADO (o link cai no NUMERO — nunca faca isto):\n"
-        "      ...cenario desfavoravel ao tomador neste momento processual\n"
+        "      ...cenário desfavorável ao tomador neste momento processual\n"
         "      [5018681-38.2023.4.03.6100](5018681-38.2023.4.03.6100).\n"
-        f"  - narrativa_executiva: 1 frase resumindo o estado do caso, terminando com o\n"
-        f"    nivel ('Risco {risco}.').\n"
-        "  - contribuicao_no_risco: 1 frase JURIDICA ligando a perspectiva de exito das\n"
-        "    teses ao risco (em palavras, NUNCA numero/percentual).\n"
+        "  - narrativa_executiva: 1 frase resumindo o estado do caso.\n"
+        "  - contribuicao_no_risco: 1 frase JURIDICA sobre a perspectiva de exito das teses\n"
+        "    (em palavras, NUNCA numero/percentual).\n"
         "  - decisao_justificativa_breve: 1 frase sobre a decisao vigente que governa o\n"
         "    merito hoje.\n"
         "  - peca_pivo_motivo: 1-2 frases sobre a movimentacao mais decisiva (string\n"
         "    vazia se nao houver peca clara — NAO invente).\n"
-        "  - proximos_passos_provaveis: 2-4 acoes esperadas pro merito.\n"
-        f"\nTodos os campos devem ser COERENTES com risco {risco_lc}; nenhum pode sugerir\n"
-        "um nivel diferente do decidido."
+        "  - proximos_passos_provaveis: 2-4 acoes esperadas pro merito."
     )
+    motivo = req.motivo_da_faixa and (
+        "=== O QUE O LEITOR JÁ LEU ===\n"
+        f'Antes do seu texto, o leitor lê esta conclusão: "{req.motivo_da_faixa}".\n'
+        "Conte os fatos que a mostram. Não a repita e não a contradiga: a decisão de um\n"
+        "incidente (agravo, exceção, penhora) não é decisão de mérito."
+    )
+    # O bloco dos processos e o do L3, e nao traz o acionamento da garantia.
+    acionada = "\n".join(
+        f"  {dv.get('garantia_data_atual') or '(sem data)'} | {_ACIONADA[dv['garantia_acionada_tier']]} "
+        f"| processo {ps.processo_numero}"
+        for ps in req.processo_syntheses or []
+        if (dv := ps.decisao_vigente or {}).get("garantia_acionada_tier") in _ACIONADA
+    )
+    filtro = _build_filtro_redacao()
+    for velho, novo in _FILTRO_SEM_NIVEL:
+        filtro = filtro.replace(velho, novo)
     parts = [
         intro,
         _build_glossary_roles(req),
@@ -1538,8 +1564,14 @@ def build_redacao_prompt(req: RedacaoRequest) -> str:
         _build_cdas_block(req),
         _build_tomador_block_section(req),
         tarefa,
-        # filtro do socio VERBATIM, ULTIMO (recency absoluto, igual ao L3).
-        _build_filtro_redacao(),
+        motivo,
+        acionada and "=== A GARANTIA FOI ACIONADA: conte este fato no 1º parágrafo, com a data e o link ===\n"
+        + acionada,
+        # O filtro fica no fim (recency absoluto, igual ao L3). Depois dele, so a ordem do acento:
+        # os fatos e o filtro chegam sem acento, e o modelo copia a grafia.
+        filtro,
+        "Escreva TODOS os campos com os acentos do português: execução, decisão, sentença, juízo,\n"
+        "apólice, crédito, tributário, mérito, não, é, está. O texto sem acento é um erro.",
     ]
     return "\n\n".join(p for p in parts if p) + "\n"
 

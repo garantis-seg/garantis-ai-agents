@@ -1,15 +1,11 @@
 """L2 PROSA — passe de redacao da justificativa (engine v6).
 
-"Codigo decide o risco, LLM redige." O risco JA foi decidido (holistico +
-guards determ.) e entra FIXO em RedacaoRequest.risco_final; este passe so
-VERBALIZA a prosa, aplicando o <filtro_redacao_advogado> do socio VERBATIM
-(prompts._build_filtro_redacao). Como o LLM nao classifica, a consistencia
-risco<->prosa e garantida por construcao.
+O motor decide o risco e escreve a frase dele, com o motivo da regra. Este passe conta
+os FATOS, sem o nivel: a frase do nivel e o texto nao tem como discordar.
 
-Guard runtime (prose_lint): se a saida vaza jargao List-B, 1 retry ecoando os
-trechos vazados; se persistir, fallback pra prosa-template deterministica
-(_template_prose) — NUNCA persiste prosa com vazamento. O lint so pega JARGAO,
-nao coerencia; a coerencia vem do risco-fixo + spot-check humano/LLM-judge.
+Guard runtime (prose_lint): se a saida vaza jargao List-B, ou se o texto da tela fala do
+nivel ou vem sem acento, 1 retry ecoando os trechos; se o jargao ou o nivel persistir, fallback
+pra prosa-template deterministica (_template_prose) — NUNCA persiste prosa com vazamento.
 
 Espelha agent.classify_merito_synthesis (mesmo provider/temp0/thinking0), mas
 prompt menor (sem matriz de decisao) -> mais barato e rapido.
@@ -40,17 +36,15 @@ _PROSE_FIELDS = (
     "decisao_justificativa_breve", "peca_pivo_motivo",
 )
 
-_RISCO_LC = {"Baixo": "baixo", "Medio": "medio", "Alto": "alto", "Altissimo": "altissimo"}
-
 
 # ── Guard helpers ──────────────────────────────────────────────────────────
 
 
 def _lint_card(card: dict) -> list[tuple[str, str]]:
-    """Lint every prose field of the card (incl. proximos_passos joined)."""
-    texts = [card.get(f) for f in _PROSE_FIELDS]
-    texts.append(" ".join(card.get("proximos_passos_provaveis") or []))
-    return prose_lint.lint_fields(*texts)
+    """O lint de cada campo de prosa. A tela mostra a justificativa e os proximos passos."""
+    tela = [card.get("justificativa"), *(card.get("proximos_passos_provaveis") or [])]
+    outros = [card.get(f) for f in _PROSE_FIELDS if f != "justificativa"]
+    return [v for t in tela for v in prose_lint.lint_tela(t)] + prose_lint.lint_fields(*outros)
 
 
 def _corrective_block(viols: list[tuple[str, str]]) -> str:
@@ -58,29 +52,28 @@ def _corrective_block(viols: list[tuple[str, str]]) -> str:
     trechos = sorted({v for _, v in viols})[:20]
     return (
         "<correcao_obrigatoria>\n"
-        "Sua resposta anterior VAZOU jargao interno PROIBIDO pela Lista B (estes\n"
-        "trechos): " + "; ".join(repr(t) for t in trechos) + ".\n"
-        "REESCREVA todos os campos de prosa SEM esses termos, traduzindo-os pra\n"
-        "portugues juridico corrente conforme o <filtro_redacao_advogado>. Esta e\n"
-        "a regra mais importante: zero termos da Lista B.\n"
+        "Sua resposta anterior tem erros nestes trechos: "
+        + "; ".join(repr(t) for t in trechos) + ".\n"
+        "REESCREVA todos os campos de prosa. Nenhum termo da Lista B do\n"
+        "<filtro_redacao_advogado>. A justificativa conta só os fatos, e nenhum campo usa a\n"
+        "palavra risco. Todos os campos têm todos os acentos do português.\n"
         "</correcao_obrigatoria>"
     )
 
 
 # ── Deterministic template fallback (guaranteed List-B-clean) ──────────────
-# Porta write29.det_justif/PROX — narra a decisao vigente e conclui com o
-# risco_final em palavras. Espelha eval_29.facts2cell pra escolher a decisao
-# dominante (a de pior banda) entre os processos.
+# Porta write29.det_justif/PROX — narra a decisao vigente. Espelha eval_29.facts2cell
+# pra escolher a decisao dominante (a de pior banda) entre os processos.
 
 _ORD = {"Baixo": 0, "Medio": 1, "Alto": 2, "Altissimo": 3}
-_INST = {"1g": "em primeira instancia", "2g": "em segunda instancia",
+_INST = {"1g": "em primeira instância", "2g": "em segunda instância",
          "stj": "no STJ", "stf": "no STF"}
 
 _PROX = {
-    "Baixo": ["Manter o monitoramento periodico do processo; nao ha acao imediata necessaria."],
-    "Medio": ["Acompanhar a evolucao recursal e reavaliar o risco a medida que houver decisao de merito."],
-    "Alto": ["Acompanhar de perto a tramitacao e avaliar a necessidade de reforco da garantia diante da decisao adversa."],
-    "Altissimo": ["Risco iminente de acionamento da garantia; priorizar provisao e o acompanhamento do cumprimento/execucao."],
+    "Baixo": ["Manter o monitoramento periódico do processo. Não há ação imediata necessária."],
+    "Medio": ["Acompanhar o recurso e reavaliar o caso a cada decisão de mérito."],
+    "Alto": ["Acompanhar de perto a tramitação e avaliar o reforço da garantia diante da decisão adversa."],
+    "Altissimo": ["Priorizar a provisão e acompanhar a execução: o acionamento da apólice pode ser iminente."],
 }
 
 
@@ -122,11 +115,8 @@ def _dominant_decisao(req: RedacaoRequest) -> tuple[Optional[dict], Optional[str
 
 
 def _template_prose(req: RedacaoRequest) -> dict:
-    """Prosa-template deterministica (fallback). Narra a decisao vigente
-    dominante e conclui com req.risco_final em palavras. List-B-clean por
-    construcao (passa prose_lint sempre)."""
-    risco = req.risco_final
-    risco_lc = _RISCO_LC.get(risco, risco.lower())
+    """Prosa-template deterministica (fallback). Narra a decisao vigente dominante.
+    Passa no prose_lint por construcao."""
     dv, pn = _dominant_decisao(req)
     dv = dv or {}
     sent = dv.get("sentido")
@@ -137,31 +127,26 @@ def _template_prose(req: RedacaoRequest) -> dict:
     cnj = f" (processo {pn})" if pn else ""
 
     if transit and sent == "desfavoravel":
-        decisao = f"A decisao de merito foi desfavoravel ao tomador {inst}, ja transitada em julgado e sem recurso pendente{cnj}."
+        decisao = f"A decisão de mérito foi desfavorável ao tomador {inst}, já transitada em julgado e sem recurso pendente{cnj}."
     elif transit and sent == "favoravel":
-        decisao = f"A decisao de merito foi favoravel ao tomador {inst} e ja transitou em julgado{cnj}."
-    elif nat in ("extinto_sem_merito", "interlocutoria", "homologatoria", None) and not transit:
-        decisao = f"Nao ha decisao de merito desfavoravel vigente {inst}; o estagio atual do processo nao caracteriza perda para o tomador{cnj}."
+        decisao = f"A decisão de mérito foi favorável ao tomador {inst} e já transitou em julgado{cnj}."
+    elif (nat in ("extinto_sem_merito", "interlocutoria", "homologatoria", None) and not transit
+          or sent not in ("favoravel", "parcial", "desfavoravel")):
+        decisao = f"Não há decisão de mérito contra o tomador {inst}{cnj}."
     elif sent == "favoravel":
-        decisao = f"A decisao vigente e favoravel ao tomador {inst}, ainda sem transito em julgado{cnj}."
+        decisao = f"A decisão vigente é favorável ao tomador {inst}, ainda sem trânsito em julgado{cnj}."
     elif sent == "parcial":
-        decisao = f"Houve procedencia parcial {inst}, ainda sem transito em julgado{cnj}."
-    elif sent == "desfavoravel" and recorrida:
-        decisao = f"Houve sentenca de merito desfavoravel ao tomador {inst}, com recurso pendente de julgamento{cnj}."
-    elif sent == "desfavoravel":
-        decisao = f"Houve decisao de merito desfavoravel ao tomador {inst}, sem recurso pendente no momento{cnj}."
+        fim = "já transitada em julgado" if transit else "ainda sem trânsito em julgado"
+        decisao = f"Houve procedência parcial {inst}, {fim}{cnj}."
+    elif recorrida:
+        decisao = f"Houve sentença de mérito desfavorável ao tomador {inst}, com recurso pendente de julgamento{cnj}."
     else:
-        decisao = f"O estagio atual do processo {inst} foi avaliado para a definicao do risco{cnj}."
-    decisao = re.sub(r"\s+", " ", decisao).strip()
-
-    justificativa = f"{decisao} Considerados os elementos do caso, o risco de acionamento da garantia e {risco_lc}."
+        decisao = f"Houve decisão de mérito desfavorável ao tomador {inst}, sem recurso pendente no momento{cnj}."
+    decisao = re.sub(r"\s+([,.]?)", lambda m: m.group(1) or " ", decisao).strip()
     return {
-        "justificativa": justificativa,
-        "narrativa_executiva": f"{decisao} Risco {risco}.",
-        "contribuicao_no_risco": f"A perspectiva de exito das teses, no estagio atual, sustenta um risco {risco_lc} de acionamento da apolice.",
-        "decisao_justificativa_breve": decisao,
+        **dict.fromkeys(_MAIN_PROSE, decisao),
         "peca_pivo_motivo": "",
-        "proximos_passos_provaveis": list(_PROX.get(risco, [])),
+        "proximos_passos_provaveis": list(_PROX[req.risco_final]),
     }
 
 
@@ -171,12 +156,11 @@ _MAIN_PROSE = ("justificativa", "narrativa_executiva", "contribuicao_no_risco",
 
 def _ensure_complete(card: dict, req: RedacaoRequest) -> dict:
     """Toda prosa OWNED com valor definido. Os 4 campos-texto principais + proximos
-    NUNCA ficam vazios (preenche do template, que e List-B-clean e coerente com
-    risco_final). peca_pivo_motivo pode ser '' (sem peca clara) — normaliza None->''.
+    NUNCA ficam vazios (preenche do template, que e List-B-clean).
+    peca_pivo_motivo pode ser '' (sem peca clara) — normaliza None->''.
 
-    Por que: o passe so dispara quando o risco DIVERGIU; a prosa L3 existente foi
-    escrita pro risco ANTIGO. Se um campo voltasse vazio, o materializer cairia na
-    prosa stale (incoerente com o risco final). Definir tudo aqui fecha esse buraco.
+    Por que: com um campo vazio, o materializer cairia na prosa da chamada grande do L3,
+    que explica o risco que o motor descartou.
     """
     tpl = None
     for f in _MAIN_PROSE:
@@ -224,7 +208,7 @@ async def redact_merito_synthesis(
     model: Optional[str] = None,
     provider: str = DEFAULT_PROVIDER,
 ) -> dict:
-    """Verbaliza a prosa do merito pro risco JA decidido (request.risco_final).
+    """Escreve a prosa do merito, so com os fatos.
 
     Guard: prose_lint -> 1 retry ecoando vazamentos -> fallback template.
     Returns {card, raw_response, llm_raw_prompt, prompt_version, usage,
@@ -272,7 +256,8 @@ async def redact_merito_synthesis(
             cached_tok += u2["cached_tokens"]
             if raw2:
                 raw_response = raw2
-        if retry_card is not None and not _lint_card(retry_card):
+        # O texto que so perde um acento vale mais que a frase do template.
+        if retry_card is not None and {c for c, _ in _lint_card(retry_card)} <= {"sem_acento"}:
             card, prose_source = retry_card, "llm_retry"
         else:
             card, prose_source = _template_prose(request), "template"
