@@ -4,8 +4,8 @@ Co-located with the filter it mirrors: change the filter's List-B, change this.
 
 0 violations = prose passes the objective gate (the "faz sentido" coherence is a
 separate, LLM/human judgment). Cheap, no LLM. Used as:
-  1. runtime guard — redacao.redact_merito_synthesis retries then falls back to a
-     deterministic template when lint() != [];
+  1. runtime guard — redacao.redact_merito_synthesis retries once, then returns an empty
+     card, unless a missing accent is the only defect (lint_tela);
   2. telemetria — leak categories logged per cascade (L3_PROSE_LEAK);
   3. CI gate — tests/test_prose_lint.py runs the demo() corpus.
 
@@ -48,6 +48,21 @@ def lint(text):
         for mt in pat.finditer(text):
             viols.append((cat, mt.group(0)))
     return viols
+
+
+# O nivel do risco. Fica de fora o "risco" do processo civil ("risco de dano", "risco ao resultado").
+_NIVEL = re.compile(r"[^.\n]{0,60}\brisco\b(?! (?:de (?!acionamento)|ao resultado))[^.\n]{0,40}", re.I)
+# Palavras que sempre levam acento. Em CAIXA ALTA elas passam: sao o nome da empresa, como veio do cadastro.
+_SEM_ACENTO = re.compile(
+    r"\b(?:\w+(?:ao|oes)|[Aa]p(?:olices?|os)|[Jj]uizo|[Mm]erito|[Cc]reditos?|[Dd]ebitos?|[Ii]nstancia"
+    r"|[Ss]entencas?|[Tt]ributari[oa]s?|\w*favoravel)\b")
+
+
+def lint_tela(text):
+    """lint() + os 2 defeitos que so contam no texto que a tela mostra: o modelo fala do nivel do risco,
+    que o motor escreve a partir da regra, ou escreve sem os acentos."""
+    return lint(text) + [(cat, m.group(0)) for cat, pat in (("nivel", _NIVEL), ("sem_acento", _SEM_ACENTO))
+                         for m in pat.finditer(text or "")]
 
 
 def is_clean(text):

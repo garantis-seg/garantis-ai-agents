@@ -449,6 +449,8 @@ class RedacaoRequest(MeritoSynthesisRequest):
     """MeritoSynthesisRequest + o risco JA decidido (input imutavel do passe)."""
 
     risco_final: Literal["Baixo", "Medio", "Alto", "Altissimo"]
+    # A conclusao da regra que decidiu a faixa, em 1 frase e sem o nivel. O motor a escreve.
+    motivo_da_faixa: Optional[str] = None
 
 
 class RedacaoCard(BaseModel):
@@ -462,9 +464,9 @@ class RedacaoCard(BaseModel):
     justificativa: Optional[str] = Field(
         default="",
         description=(
-            "2-4 paragrafos PT-BR pro ADVOGADO. Paragrafo 1: estado factual. "
-            "Paragrafo 2: aspectos suportivos. Paragrafo 3: por que este nivel e "
-            "nao o adjacente. Marque eventos decisivos INLINE como `[frase do fato](CNJ)` "
+            "2 parágrafos em português, com acentos, para o ADVOGADO, só com fatos. Parágrafo "
+            "1: a decisão mais decisiva, ou a falta dela. Parágrafo 2: o que ainda falta decidir "
+            "e os fatos de contexto. Marque eventos decisivos INLINE como `[frase do fato](CNJ)` "
             "— entre colchetes vai o QUE FOI DECIDIDO, nunca o numero do processo "
             "(o codigo resolve o movimento). SEM jargao interno (ver filtro)."
         ),
@@ -475,7 +477,7 @@ class RedacaoCard(BaseModel):
     )
     contribuicao_no_risco: Optional[str] = Field(
         default=None,
-        description="1 frase JURIDICA: como a perspectiva de exito influenciou o risco. SEM score/numero.",
+        description="1 frase JURIDICA sobre a perspectiva de exito das teses. SEM score/numero.",
     )
     decisao_justificativa_breve: Optional[str] = Field(
         default=None,
@@ -497,8 +499,8 @@ class RedacaoResponse(BaseModel):
     llm_raw_prompt: Optional[str] = None
     prompt_version: Optional[str] = None
     usage: Optional[dict[str, Any]] = None
-    # Diagnostico do guard: 'llm' (passou limpo), 'llm_retry' (vazou 1x, retry
-    # limpou) ou 'template' (vazou 2x -> fallback determ.). prose_leak_cats =
+    # Diagnostico do guard: 'llm' (o 1o texto), 'llm_retry' (vazou 1x, retry
+    # limpou) ou 'sem_texto' (nenhum serviu, e o card volta vazio). prose_leak_cats =
     # categorias que vazaram no 1o output (telemetria de vazamento).
-    prose_source: Literal["llm", "llm_retry", "template"] = "llm"
+    prose_source: Literal["llm", "llm_retry", "sem_texto"] = "llm"
     prose_leak_cats: list[str] = Field(default_factory=list)

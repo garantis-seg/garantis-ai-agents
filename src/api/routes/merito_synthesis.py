@@ -62,7 +62,7 @@ async def redacao_merito_synthesis_endpoint(request: RedacaoRequest):
     """L2 PROSA — passe de redacao. Recebe o risco JA decidido (risco_final) +
     os FATOS do merito; retorna SO a prosa (justificativa/narrativa/etc.),
     aplicando o <filtro_redacao_advogado> VERBATIM + guard prose_lint
-    (retry -> fallback template). NAO re-decide o risco. Ver redacao.py.
+    (retry -> card vazio). NAO re-decide o risco. Ver redacao.py.
     """
     try:
         result = await redact_merito_synthesis(
