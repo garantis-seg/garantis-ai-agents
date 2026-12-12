@@ -64,16 +64,18 @@ def test_o_motivo_da_regra_entra_no_prompt_so_quando_vem():
 
 @pytest.mark.parametrize("dv, linha", [
     ({"garantia_acionada_tier": "ordem_judicial", "garantia_data_atual": "2022-07-20"},
-     "2022-07-20 | o juízo mandou acionar a garantia | processo 0001234-56.2020.8.26.0100"),
+     "  o juízo mandou acionar a garantia | processo 0001234-56.2020.8.26.0100"),
     ({"garantia_acionada_tier": "seguradora_paga"},
-     "(sem data) | a seguradora pagou ou se dispôs a pagar | processo 0001234-56.2020.8.26.0100"),
+     "  a seguradora pagou ou se dispôs a pagar | processo 0001234-56.2020.8.26.0100"),
     ({"garantia_data_atual": "2022-07-20", "garantia_status_atual": "aceito"}, None),
     (None, None),
 ])
 def test_o_acionamento_da_garantia_entra_no_prompt(dv, linha):
+    """O bloco nao traz a data do L2: a data do fato sai do movimento do catalogo."""
     p = build_redacao_prompt(_req(procs=[{"processo_numero": "0001234-56.2020.8.26.0100", "decisao_vigente": dv}]))
     assert ("=== A GARANTIA FOI ACIONADA" in p) == bool(linha)
     assert linha is None or linha in p
+    assert "2022-07-20 |" not in p
 
 
 def test_prompt_does_not_redecide():
@@ -101,11 +103,47 @@ def test_corrective_block_echoes_leaks():
     assert "Lista B" in block
 
 
-_LIMPO = "Em 12/03/2025, o juízo aceitou a apólice e suspendeu a execução."
+_LIMPO = "O juízo aceitou a apólice e suspendeu a execução."
 _COM_NIVEL = "O juízo aceitou a apólice, e por isso o risco é baixo."
-_SEM_ACENTO = "Em 12/03/2025, o juizo aceitou a apólice."
+_SEM_ACENTO = "O juizo aceitou a apólice."
+_COM_DATA = "Em 12/03/2025, o juízo aceitou a apólice."
+_FATO_COM_DATA = [{"mov": "m01", "fato": "Em 09/11/2026, o juízo mandou a seguradora depositar."}]
 _CARD = {"justificativa": _LIMPO, "proximos_passos_provaveis": ["Aguardar a sentença."],
          "narrativa_executiva": "A execucao segue, e o risco é baixo."}  # a tela nao mostra este campo
+
+
+def _roda(monkeypatch, respostas):
+    """A rota com o modelo falso: cada chamada devolve a resposta seguinte da lista."""
+    prompts = []
+
+    class _Provider:
+        async def agenerate(self, prompt, **_):
+            prompts.append(prompt)
+            r = respostas[len(prompts) - 1]
+            if isinstance(r, Exception):
+                raise r
+            return SimpleNamespace(text=r if isinstance(r, str) else json.dumps({**_CARD, **r}),
+                                   input_tokens=1, output_tokens=1, metadata={"cost_usd": 1})
+
+    monkeypatch.setattr(redacao, "create_provider", lambda _: _Provider())
+    return redacao_merito_synthesis_endpoint(RedacaoRequest(merito_id=1, risco_final="Baixo")), prompts
+
+
+_FATO_BOM = {"mov": "m02", "fato": "O relator negou a suspensão.", "pendente": False}
+_FATO_RECUSADO = {"mov": "m01", "fato": "O juízo aplicou multa de 20%.", "pendente": False}
+
+
+@pytest.mark.parametrize("retry, fonte", [
+    ({"linha_do_tempo": [_FATO_RECUSADO, _FATO_BOM]}, "llm_retry"),
+    ("nao e json", "llm"),
+    (TimeoutError(), "llm"),
+])
+def test_o_fato_que_a_tela_recusa_sai_e_o_resto_do_card_fica(monkeypatch, retry, fonte):
+    """O fato recusado nas 2 tentativas sai da linha do tempo. A justificativa e os outros fatos vao a tela."""
+    chama, _ = _roda(monkeypatch, [{"linha_do_tempo": [_FATO_RECUSADO, _FATO_BOM]}, retry])
+    r = asyncio.run(chama)
+    assert (r.prose_source, r.card.justificativa, r.prose_leak_cats) == (fonte, _LIMPO, ["percentual"])
+    assert [f.fato for f in r.card.linha_do_tempo] == [_FATO_BOM["fato"]]
 
 
 @pytest.mark.parametrize("respostas, cats, fonte, texto", [
@@ -120,6 +158,12 @@ _CARD = {"justificativa": _LIMPO, "proximos_passos_provaveis": ["Aguardar a sent
     ([{"justificativa": _SEM_ACENTO}, "nao e json"], ["sem_acento"], "llm", _SEM_ACENTO),
     ([{"justificativa": _SEM_ACENTO}, {"justificativa": " "}], ["sem_acento"], "llm", _SEM_ACENTO),
     ([{"justificativa": _SEM_ACENTO}, TimeoutError()], ["sem_acento"], "llm", _SEM_ACENTO),
+    # a data escrita pelo modelo volta a ele, e a que fica serve: a linha do tempo traz a data certa
+    ([{"justificativa": _COM_DATA}, {}], ["data"], "llm_retry", _LIMPO),
+    ([{"linha_do_tempo": _FATO_COM_DATA}, {}], ["data"], "llm_retry", _LIMPO),
+    ([{"justificativa": _COM_DATA}] * 2, ["data"], "llm_retry", _COM_DATA),
+    ([{"justificativa": "Em 1º de Abril, o juízo aceitou a apólice."}, {}], ["data"], "llm_retry", _LIMPO),
+    ([{"justificativa": "Em março de 2025, o juízo aceitou a apólice."}, {}], ["data"], "llm_retry", _LIMPO),
     # a resposta que nem e JSON e a que nao traz a justificativa tambem voltam ao modelo
     (["nao e json", {}], ["sem_texto"], "llm_retry", _LIMPO),
     ([{"justificativa": None}, {}], ["sem_texto"], "llm_retry", _LIMPO),
@@ -130,19 +174,7 @@ _CARD = {"justificativa": _LIMPO, "proximos_passos_provaveis": ["Aguardar a sent
     ([{"justificativa": _COM_NIVEL}, TimeoutError()], None, None, None),
 ])
 def test_o_texto_com_defeito_volta_ao_modelo(monkeypatch, respostas, cats, fonte, texto):
-    prompts = []
-
-    class _Provider:
-        async def agenerate(self, prompt, **_):
-            prompts.append(prompt)
-            r = respostas[len(prompts) - 1]
-            if isinstance(r, Exception):
-                raise r
-            return SimpleNamespace(text=r if isinstance(r, str) else json.dumps({**_CARD, **r}),
-                                   input_tokens=1, output_tokens=1, metadata={"cost_usd": 1})
-
-    monkeypatch.setattr(redacao, "create_provider", lambda _: _Provider())
-    chama = redacao_merito_synthesis_endpoint(RedacaoRequest(merito_id=1, risco_final="Baixo"))
+    chama, prompts = _roda(monkeypatch, respostas)
     if fonte is None:
         with pytest.raises(HTTPException) as erro:
             asyncio.run(chama)
