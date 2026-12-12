@@ -43,8 +43,13 @@ _PROSE_FIELDS = (
 
 
 # A data na tela sai do movimento do tribunal. A data que o modelo escreve na justificativa ou num fato
-# pode ser a de outro movimento do mesmo ato.
-_DATA = re.compile(r"\b\d{1,2}/\d{1,2}/\d{2,4}\b|\b\d{4}-\d{2}-\d{2}\b")
+# pode ser a de outro movimento do mesmo ato. A data por extenso tambem conta.
+_MES = r"(?:janeiro|fevereiro|mar[çc]o|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)"
+_DATA = re.compile(
+    rf"\b\d{{1,2}}/\d{{1,2}}/\d{{2,4}}\b|\b\d{{4}}-\d{{2}}-\d{{2}}\b"
+    rf"|\b\d{{1,2}}[º°]?\s+de\s+{_MES}\b|\b{_MES}\s+de\s+\d{{4}}\b",
+    re.IGNORECASE,
+)
 
 
 def _lint_card(card: Optional[dict]) -> list[tuple[str, str]]:
@@ -79,6 +84,15 @@ def _serve(card: Optional[dict]) -> bool:
     """O texto vai a tela se o unico defeito dele e um acento ou uma data: sem ele, a tela perde
     tambem a linha do tempo, que traz a data certa de cada fato."""
     return {c for c, _ in _lint_card(card)} <= {"sem_acento", "data"}
+
+
+def _sem_fato_recusado(card: Optional[dict]) -> Optional[dict]:
+    """Tira da linha do tempo o fato que a tela recusa. 1 fato recusado nao apaga o card: o card
+    vazio marca a falha, e o motor paga o L3 de novo."""
+    if card:
+        card["linha_do_tempo"] = [f for f in card.get("linha_do_tempo") or []
+                                  if _serve({"justificativa": f.get("fato")})]
+    return card
 
 
 # ── Main entry ─────────────────────────────────────────────────────────────
@@ -124,6 +138,9 @@ async def redact_merito_synthesis(
     if isinstance(request, dict):
         request = RedacaoRequest(**request)
     model = model or request.model or DEFAULT_MODEL
+    if not request.movimentos:
+        # sem catalogo nao ha linha do tempo, e a justificativa de 1 frase fica sem link
+        logger.warning("REDACAO_SEM_CATALOGO merito_id=%s", request.merito_id)
     llm_provider = create_provider(provider)
     prompt = build_redacao_prompt(request)
 
@@ -150,7 +167,7 @@ async def redact_merito_synthesis(
         try:
             novo, raw2, u2 = await _call_llm(llm_provider, prompt + "\n\n" + _corrective_block(viols), model)
         except Exception as e:  # noqa: BLE001 — o 1o texto ainda pode servir
-            if not _serve(card):
+            if not _serve(_sem_fato_recusado(card)):
                 raise  # falha de rede: a rota responde 500, e o cliente tenta de novo
             logger.warning("REDACAO_RETRY_FAIL merito_id=%s: %r", request.merito_id, e)
         else:
@@ -158,9 +175,9 @@ async def redact_merito_synthesis(
             out_tok += u2["output_tokens"]
             cost += u2["cost_usd"]
             cached_tok += u2["cached_tokens"]
-            if _serve(novo):
+            if _serve(_sem_fato_recusado(novo)):
                 card, raw_response, prose_source = novo, raw2, "llm_retry"
-    if not _serve(card):
+    if not _serve(_sem_fato_recusado(card)):
         logger.warning(
             "L3_PROSE_SEM_TEXTO merito_id=%s risco=%s cause=%s",
             request.merito_id, request.risco_final, ",".join(leak_cats),
