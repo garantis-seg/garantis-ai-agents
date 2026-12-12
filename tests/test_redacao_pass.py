@@ -64,16 +64,18 @@ def test_o_motivo_da_regra_entra_no_prompt_so_quando_vem():
 
 @pytest.mark.parametrize("dv, linha", [
     ({"garantia_acionada_tier": "ordem_judicial", "garantia_data_atual": "2022-07-20"},
-     "2022-07-20 | o juízo mandou acionar a garantia | processo 0001234-56.2020.8.26.0100"),
+     "  o juízo mandou acionar a garantia | processo 0001234-56.2020.8.26.0100"),
     ({"garantia_acionada_tier": "seguradora_paga"},
-     "(sem data) | a seguradora pagou ou se dispôs a pagar | processo 0001234-56.2020.8.26.0100"),
+     "  a seguradora pagou ou se dispôs a pagar | processo 0001234-56.2020.8.26.0100"),
     ({"garantia_data_atual": "2022-07-20", "garantia_status_atual": "aceito"}, None),
     (None, None),
 ])
 def test_o_acionamento_da_garantia_entra_no_prompt(dv, linha):
+    """O bloco nao traz a data do L2: a data do fato sai do movimento do catalogo."""
     p = build_redacao_prompt(_req(procs=[{"processo_numero": "0001234-56.2020.8.26.0100", "decisao_vigente": dv}]))
     assert ("=== A GARANTIA FOI ACIONADA" in p) == bool(linha)
     assert linha is None or linha in p
+    assert "2022-07-20 |" not in p
 
 
 def test_prompt_does_not_redecide():
