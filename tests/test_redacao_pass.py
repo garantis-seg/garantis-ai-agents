@@ -112,6 +112,40 @@ _CARD = {"justificativa": _LIMPO, "proximos_passos_provaveis": ["Aguardar a sent
          "narrativa_executiva": "A execucao segue, e o risco é baixo."}  # a tela nao mostra este campo
 
 
+def _roda(monkeypatch, respostas):
+    """A rota com o modelo falso: cada chamada devolve a resposta seguinte da lista."""
+    prompts = []
+
+    class _Provider:
+        async def agenerate(self, prompt, **_):
+            prompts.append(prompt)
+            r = respostas[len(prompts) - 1]
+            if isinstance(r, Exception):
+                raise r
+            return SimpleNamespace(text=r if isinstance(r, str) else json.dumps({**_CARD, **r}),
+                                   input_tokens=1, output_tokens=1, metadata={"cost_usd": 1})
+
+    monkeypatch.setattr(redacao, "create_provider", lambda _: _Provider())
+    return redacao_merito_synthesis_endpoint(RedacaoRequest(merito_id=1, risco_final="Baixo")), prompts
+
+
+_FATO_BOM = {"mov": "m02", "fato": "O relator negou a suspensão.", "pendente": False}
+_FATO_RECUSADO = {"mov": "m01", "fato": "O juízo aplicou multa de 20%.", "pendente": False}
+
+
+@pytest.mark.parametrize("retry, fonte", [
+    ({"linha_do_tempo": [_FATO_RECUSADO, _FATO_BOM]}, "llm_retry"),
+    ("nao e json", "llm"),
+    (TimeoutError(), "llm"),
+])
+def test_o_fato_que_a_tela_recusa_sai_e_o_resto_do_card_fica(monkeypatch, retry, fonte):
+    """O fato recusado nas 2 tentativas sai da linha do tempo. A justificativa e os outros fatos vao a tela."""
+    chama, _ = _roda(monkeypatch, [{"linha_do_tempo": [_FATO_RECUSADO, _FATO_BOM]}, retry])
+    r = asyncio.run(chama)
+    assert (r.prose_source, r.card.justificativa, r.prose_leak_cats) == (fonte, _LIMPO, ["percentual"])
+    assert [f.fato for f in r.card.linha_do_tempo] == [_FATO_BOM["fato"]]
+
+
 @pytest.mark.parametrize("respostas, cats, fonte, texto", [
     ([{}], [], "llm", _LIMPO),
     ([{"justificativa": _COM_NIVEL}, {}], ["nivel"], "llm_retry", _LIMPO),
@@ -128,6 +162,8 @@ _CARD = {"justificativa": _LIMPO, "proximos_passos_provaveis": ["Aguardar a sent
     ([{"justificativa": _COM_DATA}, {}], ["data"], "llm_retry", _LIMPO),
     ([{"linha_do_tempo": _FATO_COM_DATA}, {}], ["data"], "llm_retry", _LIMPO),
     ([{"justificativa": _COM_DATA}] * 2, ["data"], "llm_retry", _COM_DATA),
+    ([{"justificativa": "Em 1º de Abril, o juízo aceitou a apólice."}, {}], ["data"], "llm_retry", _LIMPO),
+    ([{"justificativa": "Em março de 2025, o juízo aceitou a apólice."}, {}], ["data"], "llm_retry", _LIMPO),
     # a resposta que nem e JSON e a que nao traz a justificativa tambem voltam ao modelo
     (["nao e json", {}], ["sem_texto"], "llm_retry", _LIMPO),
     ([{"justificativa": None}, {}], ["sem_texto"], "llm_retry", _LIMPO),
@@ -138,19 +174,7 @@ _CARD = {"justificativa": _LIMPO, "proximos_passos_provaveis": ["Aguardar a sent
     ([{"justificativa": _COM_NIVEL}, TimeoutError()], None, None, None),
 ])
 def test_o_texto_com_defeito_volta_ao_modelo(monkeypatch, respostas, cats, fonte, texto):
-    prompts = []
-
-    class _Provider:
-        async def agenerate(self, prompt, **_):
-            prompts.append(prompt)
-            r = respostas[len(prompts) - 1]
-            if isinstance(r, Exception):
-                raise r
-            return SimpleNamespace(text=r if isinstance(r, str) else json.dumps({**_CARD, **r}),
-                                   input_tokens=1, output_tokens=1, metadata={"cost_usd": 1})
-
-    monkeypatch.setattr(redacao, "create_provider", lambda _: _Provider())
-    chama = redacao_merito_synthesis_endpoint(RedacaoRequest(merito_id=1, risco_final="Baixo"))
+    chama, prompts = _roda(monkeypatch, respostas)
     if fonte is None:
         with pytest.raises(HTTPException) as erro:
             asyncio.run(chama)
