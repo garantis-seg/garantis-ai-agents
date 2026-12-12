@@ -5,7 +5,7 @@ os FATOS, sem o nivel. O prompt pede que o texto nao contradiga a frase, e nenhu
 confere isso.
 
 Guard runtime (prose_lint): se a saida vaza jargao List-B ou vem sem justificativa, ou se o
-texto da tela fala do nivel ou vem sem acento, 1 retry ecoando os trechos. Sem texto que sirva,
+texto da tela fala do nivel, vem sem acento ou traz data, 1 retry ecoando os trechos. Sem texto que sirva,
 o card volta vazio: o materializer e o dono da falha (o aviso na tela e o card refeito no
 proximo cascade).
 
@@ -15,6 +15,7 @@ prompt menor (sem matriz de decisao) -> mais barato e rapido.
 
 import json
 import logging
+import re
 from typing import Optional
 
 from garantis_shared.llm_models import model_for
@@ -41,14 +42,22 @@ _PROSE_FIELDS = (
 # ── Guard helpers ──────────────────────────────────────────────────────────
 
 
+# A data na tela sai do movimento do tribunal. A data que o modelo escreve na justificativa ou num fato
+# pode ser a de outro movimento do mesmo ato.
+_DATA = re.compile(r"\b\d{1,2}/\d{1,2}/\d{2,4}\b|\b\d{4}-\d{2}-\d{2}\b")
+
+
 def _lint_card(card: Optional[dict]) -> list[tuple[str, str]]:
-    """O lint de cada campo de prosa. A tela mostra a justificativa e os proximos passos.
-    A resposta sem justificativa, ou que nem e JSON, tambem e defeito."""
+    """O lint de cada campo de prosa. A tela mostra a justificativa, os fatos da linha do tempo e os
+    proximos passos. A resposta sem justificativa, ou que nem e JSON, tambem e defeito."""
     if not card or not (card.get("justificativa") or "").strip():
         return [("sem_texto", "justificativa vazia")]
-    tela = [card.get("justificativa"), *(card.get("proximos_passos_provaveis") or [])]
+    fatos = [f.get("fato") for f in card.get("linha_do_tempo") or []]
+    tela = [card.get("justificativa"), *fatos, *(card.get("proximos_passos_provaveis") or [])]
     outros = [card.get(f) for f in _PROSE_FIELDS if f != "justificativa"]
-    return [v for t in tela for v in prose_lint.lint_tela(t)] + prose_lint.lint_fields(*outros)
+    datas = [("data", m.group(0)) for t in (card.get("justificativa"), *fatos)
+             for m in _DATA.finditer(t or "")]
+    return [v for t in tela for v in prose_lint.lint_tela(t)] + prose_lint.lint_fields(*outros) + datas
 
 
 def _corrective_block(viols: list[tuple[str, str]]) -> str:
@@ -60,14 +69,16 @@ def _corrective_block(viols: list[tuple[str, str]]) -> str:
         + "; ".join(repr(t) for t in trechos) + ".\n"
         "REESCREVA todos os campos de prosa. Nenhum termo da Lista B do\n"
         "<filtro_redacao_advogado>. A justificativa conta só os fatos, e nenhum campo usa a\n"
-        "palavra risco. Todos os campos têm todos os acentos do português.\n"
+        "palavra risco. A justificativa e os fatos da linha do tempo não têm data. Todos os\n"
+        "campos têm todos os acentos do português.\n"
         "</correcao_obrigatoria>"
     )
 
 
 def _serve(card: Optional[dict]) -> bool:
-    """O texto vai a tela se o unico defeito dele e um acento."""
-    return {c for c, _ in _lint_card(card)} <= {"sem_acento"}
+    """O texto vai a tela se o unico defeito dele e um acento ou uma data: sem ele, a tela perde
+    tambem a linha do tempo, que traz a data certa de cada fato."""
+    return {c for c, _ in _lint_card(card)} <= {"sem_acento", "data"}
 
 
 # ── Main entry ─────────────────────────────────────────────────────────────

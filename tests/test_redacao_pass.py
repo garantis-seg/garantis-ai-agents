@@ -101,9 +101,11 @@ def test_corrective_block_echoes_leaks():
     assert "Lista B" in block
 
 
-_LIMPO = "Em 12/03/2025, o juízo aceitou a apólice e suspendeu a execução."
+_LIMPO = "O juízo aceitou a apólice e suspendeu a execução."
 _COM_NIVEL = "O juízo aceitou a apólice, e por isso o risco é baixo."
-_SEM_ACENTO = "Em 12/03/2025, o juizo aceitou a apólice."
+_SEM_ACENTO = "O juizo aceitou a apólice."
+_COM_DATA = "Em 12/03/2025, o juízo aceitou a apólice."
+_FATO_COM_DATA = [{"mov": "m01", "fato": "Em 09/11/2026, o juízo mandou a seguradora depositar."}]
 _CARD = {"justificativa": _LIMPO, "proximos_passos_provaveis": ["Aguardar a sentença."],
          "narrativa_executiva": "A execucao segue, e o risco é baixo."}  # a tela nao mostra este campo
 
@@ -120,6 +122,10 @@ _CARD = {"justificativa": _LIMPO, "proximos_passos_provaveis": ["Aguardar a sent
     ([{"justificativa": _SEM_ACENTO}, "nao e json"], ["sem_acento"], "llm", _SEM_ACENTO),
     ([{"justificativa": _SEM_ACENTO}, {"justificativa": " "}], ["sem_acento"], "llm", _SEM_ACENTO),
     ([{"justificativa": _SEM_ACENTO}, TimeoutError()], ["sem_acento"], "llm", _SEM_ACENTO),
+    # a data escrita pelo modelo volta a ele, e a que fica serve: a linha do tempo traz a data certa
+    ([{"justificativa": _COM_DATA}, {}], ["data"], "llm_retry", _LIMPO),
+    ([{"linha_do_tempo": _FATO_COM_DATA}, {}], ["data"], "llm_retry", _LIMPO),
+    ([{"justificativa": _COM_DATA}] * 2, ["data"], "llm_retry", _COM_DATA),
     # a resposta que nem e JSON e a que nao traz a justificativa tambem voltam ao modelo
     (["nao e json", {}], ["sem_texto"], "llm_retry", _LIMPO),
     ([{"justificativa": None}, {}], ["sem_texto"], "llm_retry", _LIMPO),
