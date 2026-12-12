@@ -46,10 +46,28 @@ def test_a_justificativa_nao_tem_data_nem_link():
 
 
 def test_a_linha_do_tempo_cita_o_codigo_do_movimento_mais_antigo_do_ato():
-    p = _prompt(_MOVS)
-    for regra in ("Copie só o código", "cite o movimento mais antigo dele",
-                  "pendente: true quando o fato é um pedido que nenhum movimento posterior decidiu"):
+    """O catalogo vem do mais antigo para o mais novo (o motor o ordena): a 1a linha que conta o ato
+    tem a data do ato, e as seguintes sao a remessa dele. A ordem de escolha poe o pedido pendente
+    antes dos fatos antigos."""
+    p = " ".join(_prompt(_MOVS).split())
+    for regra in ("Copie só o código", "cite a 1ª linha do catálogo que conta o ato",
+                  "O catálogo vai do mais antigo para o mais novo",
+                  "CATÁLOGO DE MOVIMENTOS, do mais antigo para o mais novo",
+                  "Decisão e despacho nunca ficam pendentes", "Escolha os fatos nesta ordem, até 8",
+                  "1. Todo pedido pendente.", "a decisão do recurso",
+                  "5. Os fatos mais antigos, só se sobra vaga."):
         assert regra in p, regra
+
+
+def test_o_resumo_cortado_pelo_l1_leva_a_marca_do_corte():
+    """O L1 corta o resumo no teto, no meio da palavra. Sem a marca, o modelo completou a frase com
+    um pedido que a peca nao faz."""
+    cortado = {"id": "m03", "data": "2026-11-30", "processo_numero": "10055921520168260368",
+               "categoria": "peticao", "resumo": "A executada requer a consideração dos fatos para a dema"}
+    p = _prompt([*_MOVS, cortado])
+    assert "m03 | 2026-11-30 | 10055921520168260368 | peticao | A executada requer a consideração dos fatos para a dema (…)" in p
+    assert "O relator negou o efeito suspensivo. (…)" not in p
+    assert "O resumo que termina em (…) foi cortado" in " ".join(p.split())
 
 
 def test_a_linha_do_tempo_atravessa_a_rota(monkeypatch):
