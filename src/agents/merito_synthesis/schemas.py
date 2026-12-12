@@ -445,12 +445,35 @@ class MeritoSynthesisResponse(BaseModel):
 # risco_final. Ver prompts.build_redacao_prompt + redacao.redact_merito_synthesis.
 
 
+class MovimentoDoCatalogo(BaseModel):
+    """1 movimento lido de um processo do conexo, que a linha do tempo pode citar. O modelo copia
+    o `id`, e o motor guarda o movimento de cada `id`: a data na tela sai do movimento, nunca do
+    modelo."""
+
+    id: str
+    data: Optional[str] = None
+    processo_numero: str
+    categoria: Optional[str] = None
+    resumo: str = ""
+
+
 class RedacaoRequest(MeritoSynthesisRequest):
     """MeritoSynthesisRequest + o risco JA decidido (input imutavel do passe)."""
 
     risco_final: Literal["Baixo", "Medio", "Alto", "Altissimo"]
     # A conclusao da regra que decidiu a faixa, em 1 frase e sem o nivel. O motor a escreve.
     motivo_da_faixa: Optional[str] = None
+    # O catalogo da linha do tempo. Sem ele, a linha do tempo sai vazia.
+    movimentos: list[MovimentoDoCatalogo] = Field(default_factory=list)
+
+
+class FatoDaLinhaDoTempo(BaseModel):
+    mov: str = Field(description="O código da linha do catálogo de movimentos (ex.: m07). Só o código.")
+    fato: str = Field(description="O que aconteceu, em 1 frase curta, com acentos e sem data.")
+    pendente: bool = Field(
+        default=False,
+        description="true quando o fato é um pedido que nenhum movimento posterior decidiu.",
+    )
 
 
 class RedacaoCard(BaseModel):
@@ -464,12 +487,15 @@ class RedacaoCard(BaseModel):
     justificativa: Optional[str] = Field(
         default="",
         description=(
-            "2 parágrafos em português, com acentos, para o ADVOGADO, só com fatos. Parágrafo "
-            "1: a decisão mais decisiva, ou a falta dela. Parágrafo 2: o que ainda falta decidir "
-            "e os fatos de contexto. Marque eventos decisivos INLINE como `[frase do fato](CNJ)` "
-            "— entre colchetes vai o QUE FOI DECIDIDO, nunca o numero do processo "
-            "(o codigo resolve o movimento). SEM jargao interno (ver filtro)."
+            "1 frase em português, com acentos, para o ADVOGADO: o fato que mostra a conclusão "
+            "que o leitor já leu. Sem data, sem link e sem número de processo: a linha do tempo "
+            "traz a data e o processo de cada fato. SEM jargao interno (ver filtro)."
         ),
+    )
+    linha_do_tempo: list[FatoDaLinhaDoTempo] = Field(
+        default_factory=list,
+        description="Os fatos que explicam o caso, do mais novo para o mais antigo, até 8, cada um "
+                    "com o código do movimento no catálogo. Sem catálogo, a lista fica vazia.",
     )
     narrativa_executiva: Optional[str] = Field(
         default=None,
