@@ -25,7 +25,6 @@ from src.agents.auditor_ficha.agent import (
     REGRAS_CONHECIDAS,
     _ancorar,
     _falha,
-    _pendencias,
     erros_de_alertas,
 )
 from src.agents.auditor_ficha.checklist import BLOCOS, ITENS, SO_BALDE_2
@@ -162,14 +161,6 @@ def test_alerta_string_vira_codigo():
 
 
 # ── Pendencias e falha ─────────────────────────────────────────────────────
-
-
-def test_balde2_vira_pendencia():
-    b2 = [ItemBalde2(**_b2("alta")), ItemBalde2(**_b2("baixa", campo="valor"))]
-    p = _pendencias("retida", b2)
-    assert p[0].startswith("[S6] Ficha RETIDA")
-    assert sum("[S6 balde 2" in x for x in p) == 2
-    assert _pendencias("aprovada", []) == []
 
 
 def test_falha_nao_aprova_e_segue_o_contrato_v1():

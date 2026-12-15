@@ -66,7 +66,7 @@ formato v1 (`ficha_json` e `tipo`) dão HTTP 422.
   "auditor_enabled": true,
   "modelo": "",
   "reprovacoes": [{"campo": "", "motivo": "", "regra": ""}],
-  "pendencias": [""],
+  "pendencias": [],
   "erros_validacao": [],
   "rodadas": 1,
   "prompt_version": "auditor_ficha_v3+<hash>",
@@ -77,15 +77,16 @@ formato v1 (`ficha_json` e `tipo`) dão HTTP 422.
 ```
 
 Os campos `aprovado`, `reprovacoes` e `pendencias` são do contrato v1. O
-shared de hoje lê estes campos. O código os deriva:
+código deriva os 2 primeiros:
 
 - `aprovado = veredito != "retida"`.
 - `reprovacoes = balde1`, só com `campo`, `motivo` e `regra`.
-- `pendencias` = o balde 2 em texto, mais a linha "Ficha RETIDA" quando cabe.
-  O shared já leva `pendencias` ao `meta`.
 
-O shared migra para `veredito`, `balde1` e `balde2` na S6 do worker. Depois
-disso, os campos derivados podem sair.
+O `pendencias` fica vazio no sucesso. O shared lê o `balde2` inteiro e o leva à
+lista única dos alertas da ficha (`meta.alertas_esteira`). O balde 2 em texto
+no `pendencias` repetia o achado na caixa de pendências do painel, e a linha
+"Ficha RETIDA" contradizia a esteira, que não retém a ficha. Na falha, o
+`pendencias` diz por que a ficha não foi auditada.
 
 Falha. Se a chamada falha, a rota devolve HTTP 200 com `success=false`,
 `veredito=null`, `aprovado=false` e `auditor_enabled=false`. Este é o estado
@@ -390,8 +391,8 @@ A resposta ganha:
 }
 ```
 
-Os campos v1 (`aprovado`, `reprovacoes`, `pendencias`) continuam derivados, como
-no v2. `prompt_version` = `auditor_ficha_v3+<hash>`.
+Os campos v1 `aprovado` e `reprovacoes` continuam derivados, como no v2. O
+`pendencias` fica vazio no sucesso. `prompt_version` = `auditor_ficha_v3+<hash>`.
 
 ### Regras duras (no código)
 

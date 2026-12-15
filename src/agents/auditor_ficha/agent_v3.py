@@ -89,7 +89,6 @@ from .agent import (
     MAX_RODADAS,
     _ancorar,
     _falha,
-    _pendencias,
     calcular_veredito,
     erros_de_alertas,
 )
@@ -520,7 +519,6 @@ async def auditar_ficha_v3(
         auditor_enabled=True,
         modelo=used_model,
         reprovacoes=[{"campo": i.campo, "motivo": i.motivo, "regra": i.regra} for i in balde1],
-        pendencias=_pendencias(veredito, balde2),
         rodadas=rodada,
         prompt_version=pv,
         model=used_model,
