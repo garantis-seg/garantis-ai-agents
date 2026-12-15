@@ -20,7 +20,7 @@ prova de documento.
 | `checklist.py` | O checklist por bloco, com um ID por item. O prompt e `REGRAS_CONHECIDAS` saem dele |
 | `prompts.py` | Os blocos do prompt (persona, dossiê, esqueleto, ficha, checklist, baldes, regra de decisão) e o prompt da rodada de correção |
 | `prompts_v3.py` | Os prompts de navegação e de veredito. Eles montam os blocos de `prompts.py` |
-| `agent.py` | A porta da rota e as regras do código: veredito, âncora, alertas, pendências e falha |
+| `agent.py` | A porta da rota e as regras do código: veredito, âncora, alertas e falha |
 | `agent_v3.py` | As 2 fases, a conferência da prova e a regra do balde |
 
 ## Entrada

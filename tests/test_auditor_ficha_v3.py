@@ -177,7 +177,8 @@ def test_2_contradito_sem_prova_vai_ao_balde_2_media(monkeypatch):
     assert r.balde1 == []
     [p] = r.balde2
     assert p.campo == "bullets[0]" and p.grau == "media"
-    assert p.model_dump()["sem_prova_no_doc"] is True
+    # O shared lê o item inteiro na resposta: `sem_prova_no_doc` tem de sair nela.
+    assert r.model_dump()["balde2"][0]["sem_prova_no_doc"] is True
     assert r.veredito == "aprovada"         # balde 2 media não retém
     assert r.reprovacoes == []
     # O balde 2 vai ao shared só pelo `balde2`: o texto dele em `pendencias` repetia o
@@ -194,6 +195,8 @@ def test_2b_balde_2_alta_com_prova_retem(monkeypatch):
     assert r.veredito == "retida" and r.aprovado is False
     # A esteira não retém a ficha: a frase "Ficha RETIDA" não vai ao `pendencias`.
     assert [p.grau for p in r.balde2] == ["alta"] and r.pendencias == []
+    # A prova chega ao alerta da ficha só pelo `balde2` da resposta.
+    assert r.model_dump()["balde2"][0]["prova"] == _PROVA_RECURSO
 
 
 # ── (3) a prova é conferida pelo código ────────────────────────────────────

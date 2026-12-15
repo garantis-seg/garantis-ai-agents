@@ -50,7 +50,7 @@ def calcular_veredito(balde1: list[ItemBalde1], balde2: list[ItemBalde2]) -> str
     - `retida`: so com item do balde 2 de grau `alta`.
     - `aprovada_com_correcoes`: ha balde 1 e nenhum balde 2 de grau alta.
     - `aprovada`: nenhum balde 1 e nenhum balde 2 de grau alta. Balde 2 de
-      grau media ou baixa nao muda o veredito: vira pendencia no `meta`.
+      grau media ou baixa nao muda o veredito.
     """
     if any(p.grau == "alta" for p in balde2):
         return "retida"

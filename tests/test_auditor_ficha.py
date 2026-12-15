@@ -2,9 +2,8 @@
 
 Sem rede e sem LLM. A auditoria com os autos fica em `test_auditor_ficha_v3.py`.
 Este arquivo prova o que vale para ela inteira: o veredito que o codigo calcula,
-a ancora da regra, a conferencia dos alertas, o texto das pendencias, a resposta
-de falha, o schema fechado e os blocos que o prompt monta (checklist, baldes,
-fence contra injection).
+a ancora da regra, a conferencia dos alertas, a resposta de falha, o schema
+fechado e os blocos que o prompt monta (checklist, baldes, fence contra injection).
 
 ANTI-VACUIDADE: cada regra exige o efeito no campo certo. Uma funcao que
 devolve tudo vazio reprova aqui.
@@ -67,14 +66,15 @@ def _b2(grau="alta", campo="pipeline", pendencia="esgotamento duvidoso") -> dict
             "recomendacao": "conferir o despacho de admissibilidade de 12/08/2026"}
 
 
-# ── Contrato v1 (o shared le estes campos) ─────────────────────────────────
+# ── Contrato v1 ───────────────────────────────────────────────────────────────
 
 _CHAVES_V1 = {"aprovado", "auditor_enabled", "modelo", "reprovacoes", "cost_usd", "pendencias"}
 
 
 def _validar_contrato_v1(payload: dict) -> None:
-    """O cliente do shared (`garantis_shared/fichas/auditor_ficha.py`) le
-    `success`, `aprovado`, `reprovacoes`, `pendencias`, `modelo`, `cost_usd`."""
+    """As chaves do contrato v1. O cliente do shared
+    (`garantis_shared/fichas/auditor_ficha.py`) le `success`, `pendencias`, `modelo`
+    e `cost_usd`."""
     assert not (_CHAVES_V1 - set(payload)), sorted(_CHAVES_V1 - set(payload))
     assert isinstance(payload["aprovado"], bool)
     assert isinstance(payload["auditor_enabled"], bool)
@@ -168,7 +168,8 @@ def test_falha_nao_aprova_e_segue_o_contrato_v1():
     assert r.success is False and r.veredito is None
     assert r.aprovado is False and r.auditor_enabled is False
     assert r.error == "dossie vazio" and r.rodadas == 2
-    assert "NAO foi auditada" in r.pendencias[0]
+    # O shared le o `pendencias` antes do `error`: o motivo da falha tem de estar nele.
+    assert "dossie vazio" in r.pendencias[0] and "NAO foi auditada" in r.pendencias[0]
     _validar_contrato_v1(r.model_dump())
 
 

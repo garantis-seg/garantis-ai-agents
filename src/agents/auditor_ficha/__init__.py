@@ -6,7 +6,8 @@ request), o dossie e o esqueleto da S3b, com o checklist do Livro da Ficha por
 bloco. Devolve o veredito em dois baldes (Livro §10.2):
 
 - balde 1: erro objetivo. Volta ao redator (S4).
-- balde 2: juizo de substancia. Vira pendencia no `meta`. Nunca vai ao redator.
+- balde 2: juizo de substancia. Vira alerta da ficha (`meta.alertas_esteira`).
+  Nunca vai ao redator.
 
 O codigo calcula o veredito: `retida` so com balde 2 de grau alta,
 `aprovada_com_correcoes` com balde 1, `aprovada` sem nenhum dos dois.
