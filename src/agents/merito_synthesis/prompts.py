@@ -1455,14 +1455,13 @@ def build_prompt_and_version(
 # O codigo decide o risco e escreve a frase dele, com o motivo da regra. O LLM conta os
 # fatos. Reusa os _build_*_block de FATOS do L3 (NAO os blocos de DECISAO: matriz, escala,
 # protocolo, consistency) + o filtro de redacao do L3, sem os trechos que ensinam o nivel.
-# A justificativa pede tags inline `[frase](CNJ)` (igual ao L3), com instrucao
-# NEGATIVA + par CERTO/ERRADO: sem eles a tag sai com o CNJ DENTRO do colchete e o
-# front linka o proprio numero do processo (o leitor ja esta nele) em vez do FATO.
+# A justificativa e 1 frase sem data e sem link. Os fatos vao na linha do tempo, e cada
+# um cita o CODIGO de um movimento do catalogo: o motor poe a data do movimento. A data
+# escrita pelo modelo saia errada quando o mesmo ato tinha varios movimentos.
 #   ⚠️ Este passe NAO decide risco e NAO entra no seed —
-#   mexer aqui e score-neutro. O item 12 do prompt PRINCIPAL tem o mesmo defeito, mas
-#   la o prompt entra no seed (agent.py: seed_for(..., prompt)) e mudar muda a banda:
-#   fica pra um PR separado, com OK explicito.
-REDACAO_PROMPT_VERSION = "redacao.v1.4"
+#   mexer aqui e score-neutro. O prompt PRINCIPAL entra no seed (agent.py:
+#   seed_for(..., prompt)), e mudar o prompt dele muda a banda: o catalogo vai so aqui.
+REDACAO_PROMPT_VERSION = "redacao.v2.0"
 
 # (trecho do filtro que ensina a escrever o nivel, o que entra no lugar).
 # ponytail: o filtro tambem esta no prompt do L3, que entra no seed e fica byte a byte igual. Quando
@@ -1488,6 +1487,13 @@ _ACIONADA = {
 }
 
 
+def _resumo_do_catalogo(resumo: str) -> str:
+    """O resumo numa linha so. O L1 corta o resumo no teto, no meio da frase, e o modelo completava
+    a frase cortada com um pedido que a peca nao faz: a marca diz onde o texto acaba."""
+    r = " ".join(resumo.split())
+    return r + " (…)" if r and r[-1] not in ".!?)\"”" else r
+
+
 def build_redacao_prompt(req: RedacaoRequest) -> str:
     """Prompt do passe de redacao: o modelo conta os FATOS, e nao fala do nivel.
 
@@ -1505,32 +1511,31 @@ def build_redacao_prompt(req: RedacaoRequest) -> str:
         "Emita JSON com estes campos, todos em portugues juridico AMIGAVEL e\n"
         "ACESSIVEL (advogado de seguradora le isto), com gramatica correta, com TODOS OS\n"
         "ACENTOS (execução, decisão, juízo, não, é) e sem infantilizar:\n"
-        "  - justificativa: 2 parágrafos, só com fatos. (1) A decisão mais decisiva: o\n"
-        "    processo, o que o juízo decidiu, a data e o sentido para o tomador. Sem decisão\n"
-        "    de mérito, diga isso e diga a fase do processo. (2) O que ainda falta decidir\n"
-        "    (recurso, instrução, acordo, pagamento) e os fatos de contexto (garantia, CDAs,\n"
-        "    recuperação judicial). Termine no último fato, sem parágrafo de conclusão.\n"
-        "    O aceite da garantia é um fato do estágio: diga o que o juízo fez e a data.\n"
-        "      SIM: Em 12/03/2025, o juízo aceitou a apólice e suspendeu a execução.\n"
-        "      NÃO: A apólice aceita afasta a cobrança imediata e dá segurança ao caso.\n"
-        "    MARQUE cada decisao/evento decisivo INLINE como link markdown\n"
-        "    `[frase do evento](CNJ mascarado)`, no lugar onde a frase aparece (o front\n"
-        "    renderiza o link).\n"
-        "    O texto ENTRE COLCHETES e a FRASE DO FATO: o que o juizo decidiu, quando, e\n"
-        "    com que efeito pro tomador. O CNJ vai SO entre parenteses (e o alvo do link,\n"
-        "    o leitor nao le aquilo). NUNCA ponha o numero do processo dentro dos\n"
-        "    colchetes — o leitor JA esta dentro deste processo, entao um link cujo texto\n"
-        "    e o proprio numero nao informa nada. Nao escreva mov_id ali.\n"
-        "    Voce PODE citar o CNJ na prosa corrida, FORA da tag (ex: 'na execucao fiscal\n"
-        "    5083114-60.2025.4.04.7100, ...') — util quando ha varios processos.\n"
-        "\n"
-        "    CERTO (o link cai no FATO):\n"
-        "      A decisão vigente, proferida em 19/07/2023, [indeferiu o pedido de tutela\n"
-        "      antecipada, mantendo a exigibilidade do crédito](5018681-38.2023.4.03.6100).\n"
-        "\n"
-        "    ERRADO (o link cai no NUMERO — nunca faca isto):\n"
-        "      ...cenário desfavorável ao tomador neste momento processual\n"
-        "      [5018681-38.2023.4.03.6100](5018681-38.2023.4.03.6100).\n"
+        "  - justificativa: 1 frase, só com fatos: o fato que mostra a conclusão que o leitor\n"
+        "    já leu. Sem data, sem link e sem número de processo: a linha do tempo traz a data e\n"
+        "    o processo de cada fato. O aceite da garantia é um fato do estágio, e não um motivo.\n"
+        "      SIM: O juízo rejeitou a exceção de pré-executividade e mandou intimar a seguradora.\n"
+        "      NÃO: Em 05/03/2025, [o juízo rejeitou a exceção](0001234-56.2020.8.26.0100).\n"
+        "  - linha_do_tempo: até 8 fatos que explicam o caso hoje, do mais novo para o mais\n"
+        "    antigo, 1 item por fato, só do CATÁLOGO DE MOVIMENTOS. Cada item tem:\n"
+        "      mov: o código da linha do catálogo (ex.: m07). Copie só o código.\n"
+        "      fato: o que aconteceu, em 1 frase curta: quem fez o quê, e o efeito para o\n"
+        "        tomador ou para a garantia. Sem data: o motor põe a data do movimento. O\n"
+        "        resumo que termina em (…) foi cortado: conte só o que ele diz.\n"
+        "      pendente: true só no pedido de parte (petição, manifestação, parecer do MP) que\n"
+        "        nenhum movimento posterior decidiu. Decisão e despacho nunca ficam pendentes.\n"
+        "    Escolha os fatos nesta ordem, até 8:\n"
+        "      1. Todo pedido pendente.\n"
+        "      2. A decisão que vale hoje em cada processo, o recurso contra ela e a decisão do\n"
+        "         recurso. O recurso tem processo próprio no catálogo.\n"
+        "      3. Os atos sobre a garantia.\n"
+        "      4. O ato mais novo do juízo em cada processo.\n"
+        "      5. Os fatos mais antigos, só se sobra vaga.\n"
+        "    Deixe fora o movimento sem ato: a conclusão sem decisão, a remessa, a certidão, a\n"
+        "    procuração e a guia. O mesmo ato aparece em vários movimentos seguidos (a conclusão\n"
+        "    com a decisão, a remessa ao DJE): cite a 1ª linha do catálogo que conta o ato. O\n"
+        "    catálogo vai do mais antigo para o mais novo.\n"
+        "    Sem catálogo, a lista fica vazia.\n"
         "  - narrativa_executiva: 1 frase resumindo o estado do caso.\n"
         "  - contribuicao_no_risco: 1 frase JURIDICA sobre a perspectiva de exito das teses\n"
         "    (em palavras, NUNCA numero/percentual).\n"
@@ -1546,16 +1551,22 @@ def build_redacao_prompt(req: RedacaoRequest) -> str:
         "Conte os fatos que a mostram. Não a repita e não a contradiga: a decisão de um\n"
         "incidente (agravo, exceção, penhora) não é decisão de mérito."
     )
-    # O bloco dos processos e o do L3, e nao traz o acionamento da garantia.
+    # O bloco dos processos e o do L3, e nao traz o acionamento da garantia. Sem a data do L2: a data
+    # do fato sai do movimento do catalogo, e a do L2 puxava o modelo para outro movimento do ato.
     acionada = "\n".join(
-        f"  {dv.get('garantia_data_atual') or '(sem data)'} | {_ACIONADA[dv['garantia_acionada_tier']]} "
-        f"| processo {ps.processo_numero}"
+        f"  {_ACIONADA[dv['garantia_acionada_tier']]} | processo {ps.processo_numero}"
         for ps in req.processo_syntheses or []
         if (dv := ps.decisao_vigente or {}).get("garantia_acionada_tier") in _ACIONADA
     )
     filtro = _build_filtro_redacao()
     for velho, novo in _FILTRO_SEM_NIVEL:
         filtro = filtro.replace(velho, novo)
+    # O resumo vem do L1 com quebra de linha: numa linha so, o codigo fica colado ao movimento dele.
+    catalogo = "\n".join(
+        f"{m.id} | {m.data or '(sem data)'} | {m.processo_numero} | {m.categoria or '-'} | "
+        f"{_resumo_do_catalogo(m.resumo)}"
+        for m in req.movimentos
+    )
     parts = [
         intro,
         _build_glossary_roles(req),
@@ -1563,9 +1574,11 @@ def build_redacao_prompt(req: RedacaoRequest) -> str:
         _build_processos_block(req),
         _build_cdas_block(req),
         _build_tomador_block_section(req),
+        catalogo and "=== CATÁLOGO DE MOVIMENTOS, do mais antigo para o mais novo "
+        "(código | data | processo | tipo | resumo) ===\n" + catalogo,
         tarefa,
         motivo,
-        acionada and "=== A GARANTIA FOI ACIONADA: conte este fato no 1º parágrafo, com a data e o link ===\n"
+        acionada and "=== A GARANTIA FOI ACIONADA: conte este fato na justificativa e na linha do tempo ===\n"
         + acionada,
         # O filtro fica no fim (recency absoluto, igual ao L3). Depois dele, so a ordem do acento:
         # os fatos e o filtro chegam sem acento, e o modelo copia a grafia.
