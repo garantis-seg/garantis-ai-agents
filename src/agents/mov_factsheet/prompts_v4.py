@@ -240,11 +240,12 @@ _REGRAS_CRUS = """=== REGRAS DOS CAMPOS CRUS (relate, NÃO julgue) ===
   garantia AO depositante). ⛔ Intimar uma PARTE (executado, devedor) a pagar a dívida NÃO é
   acionamento: é o campo abaixo.
 - evento_garantia na PEÇA DE PARTE (petição, recurso, embargos, contestação, contrarrazões, parecer):
-  só a OFERTA de quem DÁ a garantia ('apresentacao', 'substituicao' ou 'reforco'). A parte PEDE, e o
-  juízo decide: todo o resto é 'nenhum'. O credor que concorda com a garantia, ou que pede ajuste,
-  reforço ou troca, não oferece, e o pedido de levantamento também não é oferta. O pedido contra a
-  garantia vai em `ataque_garantia_tipo`. Com o evento 'nenhum', o `subtipo` ainda diz de que garantia
-  a peça trata.
+  veja antes QUEM assina. Quem DÁ a garantia a oferece: ele a apresenta ('apresentacao'), a troca por
+  outra ('substituicao') ou junta o endosso, o complemento ou a renovação dela ('reforco'). Quem a
+  garantia PROTEGE (o credor, a Fazenda) não a oferece: a peça dele é sempre 'nenhum', ainda que concorde
+  com a garantia ou peça que a outra parte a corrija, reforce ou troque. Todo o resto também é 'nenhum',
+  como o pedido de prazo e o de levantamento: a parte PEDE, e o juízo decide. O pedido contra a garantia
+  vai em `ataque_garantia_tipo`. Com o evento 'nenhum', o `subtipo` ainda diz de que garantia a peça trata.
 - intimacao_pagamento_polo: o POLO ('ativo'/'passivo') da PARTE que o ato manda intimar para
   PAGAR ou DEPOSITAR a dívida em prazo ("intime-se a executada para pagar o débito em 15
   dias"). null quando o ato não manda pagar, quando só a garantidora é intimada (acionamento),
@@ -267,10 +268,11 @@ _REGRAS_CRUS = """=== REGRAS DOS CAMPOS CRUS (relate, NÃO julgue) ===
   forma. Leia os PEDIDOS até o fim: o pedido sucessivo, subsidiário ou sob condição ("sob pena de
   sinistro") conta. Com os 2, 'acionar'. null nestes casos:
   · o ato do juízo;
-  · a DEFESA do executado, da seguradora ou do fiador: quem impugna o acionamento, ou diz que a apólice
-    não cobre, não quer pagar, e isso não é 'recusar';
+  · a DEFESA do executado, da seguradora ou do fiador: quem impugna o acionamento, recorre dele ou pede
+    para SUSTÁ-LO, ou diz que a apólice não cobre, não quer pagar. Isso não é 'acionar' nem 'recusar';
   · a peça que concorda com a garantia, a oferece ou só a menciona;
-  · a peça que aponta defeito e pede só o AJUSTE (endosso, correção, complemento, renovação, documento);
+  · a peça que aponta defeito e pede só o AJUSTE ("intime-se a executada para sanar os vícios"): endosso,
+    correção, complemento, renovação, documento;
   · a peça que só ARGUMENTA que há sinistro, cita a cláusula da apólice ou conta o pedido de outro;
   · o pedido de penhora ou de bloqueio de dinheiro, ainda que cite a garantia como condição.
 - ataque_garantia_polo: com o tipo acima, o POLO ('ativo'/'passivo') de quem pede. Compare quem assina a

@@ -189,7 +189,8 @@ def _separa_o_pedido_do_ato(card_data: dict) -> None:
 
 
 def _build_card_v4(parsed: dict, mov: "MovInput", card_cls=None, *,
-                   sem_corpo: bool = False, classe: Optional[str] = None, texto: Optional[str] = None) -> dict:
+                   sem_corpo: bool = False, classe: Optional[str] = None, texto: Optional[str] = None,
+                   pedaco: bool = False) -> dict:
     """Caminho v4 (fatos neutros): valida o card, injeta identidade pos-parse (mov_id/data
     NAO sao emitidos pela LLM — ficam fora do response_schema) e aplica os derivados
     sujeito-INDEPENDENTES no ponto comum G6 (categoria/status_garantia/relevante/peca_pivo).
@@ -199,7 +200,9 @@ def _build_card_v4(parsed: dict, mov: "MovInput", card_cls=None, *,
     card_cls: classe de validacao do ramo (default MovFactSheetCardV4; o ramo PETICAO
     passa PeticaoExtractCardV4 — superset; validar com a base DROPARIA cdas/citados).
 
-    texto: o que o modelo leu, para conferir o trecho que ele copiou. None = ele leu a imagem."""
+    texto: o que o modelo leu, para conferir o trecho que ele copiou. None = ele leu a imagem.
+
+    pedaco: o card é de 1 pedaço da peça grande, e quem separa o pedido do ato é o `_reduce_peca_and_rederive`."""
     from ..ficha_writer.ferramentas import trecho_confere
     from .schemas_v4 import MovFactSheetCardV4
     from garantis_shared.engine_v6.layer1_mov_factsheet.derivacoes import (
@@ -237,7 +240,8 @@ def _build_card_v4(parsed: dict, mov: "MovInput", card_cls=None, *,
         logger.warning("L1_PEDIDO_SEM_TRECHO mov_id=%s tipo_doc=%s", mov.mov_id, card_data.get("tipo_doc"))
     if classe == "peticao" or sem_corpo or inventado:   # o prompt do 1P não traz a regra do pedido
         card_data["ataque_garantia_tipo"] = None
-    _separa_o_pedido_do_ato(card_data)
+    if not pedaco:
+        _separa_o_pedido_do_ato(card_data)
     # Os 2 nomes só valem com o que eles explicam: o resultado do recurso e o pedido julgado. As 2
     # travas acima zeram os 2 campos da decisão, e a petição não tem nenhum deles.
     decisao = card_data.get("decisao") or {}
@@ -444,6 +448,7 @@ async def classify_mov_factsheet(
             classe=classe,
             texto=(None if (response.metadata or {}).get("model_variant") == MODEL_VARIANT_VISION
                    else "\n".join([mov.texto or "", *(d.text_content or "" for d in docs_typed)])),
+            pedaco=_no_chunk,
         )
     except (json.JSONDecodeError, Exception) as e:
         # L1_PARSE_FAIL diag: finish_reason distingue MAX_TOKENS / STOP-
@@ -587,7 +592,11 @@ def _reduce_peca_and_rederive(cards: list[dict]) -> dict:
     from garantis_shared.engine_v6.layer1_mov_factsheet.derivacoes import (
         aplicar_derivados_sujeito_indep,
     )
+    # O rótulo de 1 pedaço (um anexo, a decisão transcrita) não diz o que a peça é: quem separa é o tipo dela.
+    tipo_doc = reduce_peca_cards(cards)["tipo_doc"]
+    cards = [{**c, "tipo_doc": tipo_doc} for c in cards]
+    for c in cards:
+        _separa_o_pedido_do_ato(c)
     reduced = reduce_peca_cards(cards)
-    _separa_o_pedido_do_ato(reduced)          # o `tipo_doc` de um pedaço e o evento de outro
     aplicar_derivados_sujeito_indep(reduced)  # re-derive na base reduzida
     return reduced

@@ -80,7 +80,7 @@ _L2_HARD_REL = {"alta"}           # media fica fora do hard -> e SOFT (cortável
 
 def _carrega_sinal_hard(f, is_tail: bool) -> bool:
     """Sinal que NUNCA pode ser cortado (nem pelo teto): cauda recente, decisão, evento de
-    garantia, peça-pivô, petição inicial, alta relevância, OU sinal de suspensão
+    garantia, peça de parte sobre a garantia, peça-pivô, petição inicial, alta relevância, OU sinal de suspensão
     (instrumento_cautelar/efeito_suspensivo)."""
     d = f.decisao or {}
     return bool(
@@ -88,6 +88,7 @@ def _carrega_sinal_hard(f, is_tail: bool) -> bool:
         or (f.relevancia_merito in _L2_HARD_REL)
         or d.get("tem_decisao")
         or ((f.evento_garantia or {}).get("tipo") not in (None, "nenhum"))
+        or (f.evento_garantia or {}).get("subtipo")   # a peça de parte sobre a garantia, de evento 'nenhum'
         or (f.peca_pivo or {}).get("e_pivo")
         or str(f.mov_id or "").startswith("peticao-")
         or (d.get("instrumento_cautelar") not in (None, "nenhum"))

@@ -115,7 +115,8 @@ def reduce_peca_cards(cards: list[dict]) -> dict:
       relevancia = max; tipo_doc = do chunk mais relevante (evita 'outros');
       decisao, recorrente_parte e pedido_parte = chunk com sinal mais forte (transito > natureza >
       tem_decisao);
-      evento_garantia = 1o chunk com evento != nenhum; valores = max não-null/campo;
+      evento_garantia = 1o chunk com evento != nenhum, e o `subtipo` que falta nele = o do 1o que o traz;
+      valores = max não-null/campo;
       resumo = concat não-ruido (dedup); cdas/citados = union;
       admin citados = union com o PAPEL consolidado sobre os chunks (`_union_admin`);
       valor_causa_declarado/evidencia = o PAR do último chunk que declarou;
@@ -137,9 +138,10 @@ def reduce_peca_cards(cards: list[dict]) -> dict:
     pago = next((c for c in cards if c.get("pagamento_declarado_polo")), {})
     ataque = next((c for t in ("acionar", "recusar") for c in cards if c.get("ataque_garantia_tipo") == t), {})
 
-    eg = next((c.get("evento_garantia") for c in cards
-               if (c.get("evento_garantia") or {}).get("tipo", "nenhum") != "nenhum"), None)
-    eg = eg or (cards[0].get("evento_garantia") or {"tipo": "nenhum"})
+    eventos = [c.get("evento_garantia") or {"tipo": "nenhum"} for c in cards]
+    eg = next((e for e in eventos if e.get("tipo", "nenhum") != "nenhum"), eventos[0])
+    if not eg.get("subtipo") and (subtipo := next((e["subtipo"] for e in eventos if e.get("subtipo")), None)):
+        eg = {**eg, "subtipo": subtipo}
 
     def vmax(field: str):
         vals = [(c.get("valores") or {}).get(field) for c in cards]

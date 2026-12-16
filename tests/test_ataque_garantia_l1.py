@@ -19,6 +19,7 @@ from garantis_shared.engine_v6.layer2_processo_synthesis.garantia_doctext_classi
 
 import src.agents.mov_factsheet.agent as l1
 from src.agents.mov_factsheet.agent import _build_card_v4, _reduce_peca_and_rederive
+from src.agents.mov_factsheet.chunking import CHUNK_SIZE
 from src.agents.mov_factsheet.prompts_v4 import _REGRAS_CRUS
 from src.agents.mov_factsheet.schemas import MovInput
 from src.agents.mov_factsheet.schemas_v4 import EventoGarantiaV4, MovFactSheetCardV4, PeticaoExtractCardV4
@@ -27,6 +28,20 @@ TIPO, POLO, TRECHO = CAMPOS = ("ataque_garantia_tipo", "ataque_garantia_polo", "
 SINISTRO = "requer, sucessivamente, que a seguradora seja chamada a cumprir a apólice"
 PEDIDO = {TIPO: "acionar", POLO: "ativo", TRECHO: SINISTRO}
 VAZIO = dict.fromkeys(CAMPOS)
+
+
+def _le(monkeypatch, corpo: str, resposta, variante: str = "text") -> dict:
+    """A leitura de ponta a ponta, com o modelo trocado: `resposta(prompt)` é o JSON que ele devolve."""
+    async def chamada(provider, *, prompt, **kw):
+        card = {"resumo_ato": "x", "tipo_doc": "peticao", "relevancia_merito": "media", **resposta(prompt)}
+        return SimpleNamespace(text=json.dumps(card), input_tokens=1, output_tokens=1, cached_tokens=0,
+                               metadata={"model_variant": variante})
+
+    monkeypatch.setattr(l1, "call_l1_with_vision_fallback", chamada)
+    monkeypatch.setattr(l1, "create_provider", lambda p: object())
+    return asyncio.run(l1.classify_mov_factsheet(
+        processo={"cnj": "0", "familia": "fiscal"}, mov={"mov_id": "m", "data": "2026-11-20", "texto": ""}, classe="1B",
+        documentos_anexados=[{"doc_key": "d", "titulo": "PETIÇÃO", "text_content": corpo}]))["card"]
 
 
 def _card(tipo_doc="peticao", evento="nenhum", classe="1B", sem_corpo=False, card_cls=None, **campos) -> dict:
@@ -54,6 +69,20 @@ class TestOSchema:
             for termo in ("acionar", "recusar", "sinistro", "sucessivo", "subsidiário", "condição", "ajuste", "null"):
                 assert termo in texto.lower(), termo
         assert "evento_garantia na PEÇA DE PARTE" in _REGRAS_CRUS
+
+    def test_o_credor_nao_oferece_e_quem_da_a_garantia_a_reforca(self):
+        """`reforco` é a ordem do juízo e também o endosso de quem dá a garantia. O pedido de ajuste do credor saía
+        como reforço, e a concordância dele, como substituição."""
+        for texto in (_REGRAS_CRUS, EventoGarantiaV4.model_fields["tipo"].description):
+            regra = " ".join(texto.split())
+            assert "não a oferece: a peça dele é sempre 'nenhum'" in regra
+            assert "junta o endosso, o complemento ou a renovação dela ('reforco')" in regra
+
+    def test_a_defesa_nao_e_pedido_contra_a_garantia(self):
+        """O recurso do tomador contra o acionamento saía como pedido de acionar."""
+        for texto in (_REGRAS_CRUS, MovFactSheetCardV4.model_fields[TIPO].description):
+            regra = " ".join(texto.split())
+            assert "recorre dele ou pede para SUSTÁ-LO" in regra and "não é 'acionar' nem 'recusar'" in regra
 
 
 class TestOAtoNaPecaDeParte:
@@ -83,7 +112,7 @@ class TestOAtoNaPecaDeParte:
         assert (card["evento_garantia"]["tipo"], card["peca_pivo"]["e_pivo"]) == ("acionamento", True)
 
     def test_a_seguradora_que_informa_o_deposito_ainda_prova_o_acionamento(self):
-        """O classificador do L2 lê o resumo da petição dela, e não o tipo do evento."""
+        """O `seguradora_paga` do classificador do L2 lê o resumo da petição dela, e o evento 'nenhum' não o apaga."""
         card = _card("peticao", "acionamento", resumo_ato="A BMG Seguros S.A. informa que depositou o valor segurado.")
         assert card["evento_garantia"]["tipo"] == "nenhum"
         assert classify_garantia_doctext([card])["garantia_acionada_tier"] == "seguradora_paga"
@@ -116,7 +145,6 @@ class TestOPedidoDaParte:
         assert _pedido(_card(sem_corpo=True, **PEDIDO)) == VAZIO
         assert _pedido(_card("peticao_inicial", classe="peticao", card_cls=PeticaoExtractCardV4, **PEDIDO)) == VAZIO
 
-
     @pytest.mark.parametrize("corpo, variante, esperado", [
         (f"A exequente\n{SINISTRO.replace(' a ', chr(10) + 'a ')}. Pede deferimento.", "text", PEDIDO),
         ("A exequente conta que a apólice venceu e nada pede. " * 3, "text", VAZIO),
@@ -124,18 +152,7 @@ class TestOPedidoDaParte:
         ids=["no_texto", "inventado", "lido_na_imagem"])
     def test_o_trecho_que_nao_esta_no_texto_lido_nao_vale(self, monkeypatch, corpo, variante, esperado):
         """O modelo já copiou um pedido que a página não traz. O texto lido é a prova, menos na leitura por imagem."""
-        async def chamada(provider, **kw):
-            return SimpleNamespace(text=json.dumps({"resumo_ato": "x", "tipo_doc": "peticao",
-                                                    "relevancia_merito": "alta", **PEDIDO}),
-                                   input_tokens=1, output_tokens=1, cached_tokens=0,
-                                   metadata={"model_variant": variante})
-
-        monkeypatch.setattr(l1, "call_l1_with_vision_fallback", chamada)
-        monkeypatch.setattr(l1, "create_provider", lambda p: object())
-        out = asyncio.run(l1.classify_mov_factsheet(
-            processo={"cnj": "0", "familia": "fiscal"}, mov={"mov_id": "m", "data": "2026-11-20", "texto": ""}, classe="1B",
-            documentos_anexados=[{"doc_key": "d", "text_content": corpo}]))
-        assert _pedido(out["card"]) == esperado
+        assert _pedido(_le(monkeypatch, corpo, lambda prompt: PEDIDO, variante)) == esperado
 
 
 class TestAPecaEmPedacos:
@@ -153,6 +170,30 @@ class TestAPecaEmPedacos:
         assert (out["tipo_doc"], out["evento_garantia"]["tipo"], out["status_garantia_pos_mov"]) == (
             "peticao", "nenhum", "nenhum")
         assert cards[1]["evento_garantia"]["tipo"] == "acionamento"
+
+    def test_o_pedido_num_pedaco_de_outro_rotulo_vale_na_peca(self, monkeypatch):
+        """O pedaço com o pedido pode sair como anexo: quem separa o pedido do ato é o tipo da peça inteira."""
+        corpo = "A exequente narra os fatos.\n" * 7_000 + SINISTRO
+        assert len(corpo) > CHUNK_SIZE
+        card = _le(monkeypatch, corpo, lambda prompt: {"tipo_doc": "prova_anexa", **PEDIDO}
+                   if "[PARTE 2/2" in prompt else {"relevancia_merito": "alta"})
+        assert (card["tipo_doc"], _pedido(card)) == ("peticao", PEDIDO)
+
+    def test_a_oferta_vale_depois_da_decisao_transcrita(self):
+        """A decisão do 1º pedaço saía do card, e a oferta do 2º ia junto."""
+        cards = [_card("decisao_interlocutoria", "recusa", relevancia_merito="media"), _card("peticao", "substituicao")]
+        assert _reduce_peca_and_rederive(cards)["evento_garantia"]["tipo"] == "substituicao"
+
+    def test_o_ato_do_juizo_em_pedacos_segue_ato_e_sem_pedido(self):
+        cards = [_card("decisao_interlocutoria", "acionamento"), _card("peticao", relevancia_merito="media", **PEDIDO)]
+        out = _reduce_peca_and_rederive(cards)
+        assert (out["evento_garantia"]["tipo"], out["peca_pivo"]["e_pivo"], _pedido(out)) == ("acionamento", True, VAZIO)
+
+    def test_o_subtipo_vem_do_pedaco_que_o_traz(self):
+        """O portão da apólice lê o `subtipo`. Sem evento na peça, valia o do 1º pedaço, ainda que vazio."""
+        sem = _card("peticao", evento_garantia={"tipo": "nenhum"})
+        eg = _reduce_peca_and_rederive([sem, _card("peticao", "recusa")])["evento_garantia"]
+        assert (eg["tipo"], eg["subtipo"]) == ("nenhum", "seguro_garantia")
 
 
 def test_o_prompt_do_L2_nao_muda_com_os_3_campos():

@@ -215,11 +215,13 @@ class EventoGarantiaV4(BaseModel):
             "⛔ A intimação de uma PARTE (executado, devedor, exequente) para pagar ou depositar "
             "a dívida NÃO é 'acionamento': ela vai em `intimacao_pagamento_polo`. 'acionamento' "
             "é só a ordem dirigida à GARANTIDORA ou a que converte a garantia em pagamento. "
-            "⛔ Na PEÇA DE PARTE (petição, recurso, embargos, contestação, contrarrazões, parecer), só a "
-            "OFERTA de quem DÁ a garantia: 'apresentacao', 'substituicao' ou 'reforco'. A parte PEDE, e o "
-            "juízo decide: todo o resto é 'nenhum'. O credor que concorda com a garantia, ou que pede "
-            "ajuste, reforço ou troca, não oferece, e o pedido de levantamento também não é oferta. O "
-            "pedido contra a garantia vai em `ataque_garantia_tipo`."
+            "⛔ Na PEÇA DE PARTE (petição, recurso, embargos, contestação, contrarrazões, parecer), veja "
+            "antes QUEM assina. Quem DÁ a garantia a oferece: ele a apresenta ('apresentacao'), a troca por "
+            "outra ('substituicao') ou junta o endosso, o complemento ou a renovação dela ('reforco'). Quem "
+            "a garantia PROTEGE (o credor, a Fazenda) não a oferece: a peça dele é sempre 'nenhum', ainda "
+            "que concorde com a garantia ou peça que a outra parte a corrija, reforce ou troque. Todo o "
+            "resto também é 'nenhum', como o pedido de prazo e o de levantamento: a parte PEDE, e o juízo "
+            "decide. O pedido contra a garantia vai em `ataque_garantia_tipo`."
         ),
     )
     motivo: Optional[str] = Field(
@@ -227,7 +229,8 @@ class EventoGarantiaV4(BaseModel):
         description=(
             "Quando tipo='recusa' ou 'reforco': o motivo explícito do ato. Na recusa, por que o "
             "juízo rejeitou a garantia (ex: 'garantia inidônea'). No reforço, o que o juízo mandou "
-            "ajustar (ex: 'valor insuficiente', 'vigência menor que o parcelamento'). "
+            "ajustar, ou o que a parte ajustou (ex: 'valor insuficiente', 'vigência menor que o "
+            "parcelamento'). "
             "null caso contrário."
         ),
     )
@@ -415,10 +418,11 @@ class MovFactSheetCardV4(BaseModel):
             "SUCESSIVO, SUBSIDIÁRIO ou SOB CONDIÇÃO ('sob pena de sinistro') conta. Com os 2 pedidos na peça, "
             "'acionar'. "
             "⛔ null quando: o documento é do juízo ou da secretaria (a ordem vai em `evento_garantia`); a peça "
-            "é a DEFESA do executado, da seguradora ou do fiador: quem impugna o acionamento, ou diz que a "
-            "apólice não cobre, não quer pagar, e isso não é 'recusar'; a peça concorda com a garantia, a "
-            "oferece ou só a menciona; a peça aponta defeito e pede só o AJUSTE (endosso, correção, complemento, "
-            "renovação, documento); a peça só ARGUMENTA que há sinistro, cita a cláusula da apólice ou conta o "
+            "é a DEFESA do executado, da seguradora ou do fiador: quem impugna o acionamento, recorre dele ou "
+            "pede para SUSTÁ-LO, ou diz que a apólice não cobre, não quer pagar, e isso não é 'acionar' nem "
+            "'recusar'; a peça concorda com a garantia, a oferece ou só a menciona; a peça aponta defeito e pede "
+            "só o AJUSTE ('intime-se a executada para sanar os vícios'): endosso, correção, complemento, "
+            "renovação, documento; a peça só ARGUMENTA que há sinistro, cita a cláusula da apólice ou conta o "
             "pedido de outro, sem pedir; o pedido é de penhora ou de bloqueio de dinheiro, ainda que cite a "
             "garantia como condição. "
             "⛔ Não invente: sem o trecho que pede, null."
