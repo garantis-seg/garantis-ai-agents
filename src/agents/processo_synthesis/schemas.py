@@ -371,6 +371,7 @@ class MovFactSheetMin(BaseModel):
     mov_id: str
     data: Optional[str] = None
     resumo_ato: Optional[str] = None
+    tipo_doc: Optional[str] = None
     categoria: Optional[str] = None
     relevancia_merito: Optional[str] = None
     decisao: Optional[dict[str, Any]] = None

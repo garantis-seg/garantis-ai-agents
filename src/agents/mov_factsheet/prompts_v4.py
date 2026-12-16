@@ -239,6 +239,13 @@ _REGRAS_CRUS = """=== REGRAS DOS CAMPOS CRUS (relate, NÃO julgue) ===
   (intime-se a garantidora a pagar/depositar). Distinga de 'levantamento' (restituição da
   garantia AO depositante). ⛔ Intimar uma PARTE (executado, devedor) a pagar a dívida NÃO é
   acionamento: é o campo abaixo.
+- evento_garantia na PEÇA DE PARTE (petição, recurso, embargos, contestação, contrarrazões, parecer):
+  veja antes QUEM assina. Quem DÁ a garantia a oferece: ele a apresenta ('apresentacao'), a troca por
+  outra ('substituicao') ou junta o endosso, o complemento ou a renovação dela ('reforco'). Quem a
+  garantia PROTEGE (o credor, a Fazenda) não a oferece: a peça dele é sempre 'nenhum', ainda que concorde
+  com a garantia ou peça que a outra parte a corrija, reforce ou troque. Todo o resto também é 'nenhum',
+  como o pedido de prazo e o de levantamento: a parte PEDE, e o juízo decide. O pedido contra a garantia
+  vai em `ataque_garantia_tipo`. Com o evento 'nenhum', o `subtipo` ainda diz de que garantia a peça trata.
 - intimacao_pagamento_polo: o POLO ('ativo'/'passivo') da PARTE que o ato manda intimar para
   PAGAR ou DEPOSITAR a dívida em prazo ("intime-se a executada para pagar o débito em 15
   dias"). null quando o ato não manda pagar, quando só a garantidora é intimada (acionamento),
@@ -253,7 +260,26 @@ _REGRAS_CRUS = """=== REGRAS DOS CAMPOS CRUS (relate, NÃO julgue) ===
   pagamento só de custas ou honorários, na peça sobre a GARANTIA e na palavra de modelo ("até a
   satisfação do crédito"). Na quitação de só 1 das CDAs, o trecho traz o número dela: sem ele, null.
 - pagamento_declarado_trecho: com o polo acima, o TRECHO LITERAL que declara o pagamento, com o
-  número da CDA quando a peça o traz. Sem o trecho, os 2 campos ficam null."""
+  número da CDA quando a peça o traz. Sem o trecho, os 2 campos ficam null.
+- ataque_garantia_tipo: o que a PARTE ou o Ministério Público PEDE ao juízo CONTRA a garantia. 'acionar' =
+  que ela seja PAGA: que a garantidora (a seguradora, o fiador) pague, deposite ou honre a garantia, que o
+  juízo reconheça o SINISTRO, ou que ele execute ou converta a garantia em pagamento. 'recusar' = o CREDOR
+  que ela protege NÃO A ACEITA: ele a recusa, ou pede que o juízo não a aceite ou mande trocá-la por outra
+  forma. Leia os PEDIDOS até o fim: o pedido sucessivo, subsidiário ou sob condição ("sob pena de
+  sinistro") conta. Com os 2, 'acionar'. null nestes casos:
+  · o ato do juízo;
+  · a DEFESA do executado, da seguradora ou do fiador: quem impugna o acionamento, recorre dele ou pede
+    para SUSTÁ-LO, ou diz que a apólice não cobre, não quer pagar. Isso não é 'acionar' nem 'recusar';
+  · a peça que concorda com a garantia, a oferece ou só a menciona;
+  · a peça que aponta defeito e pede só o AJUSTE ("intime-se a executada para sanar os vícios"): endosso,
+    correção, complemento, renovação, documento;
+  · a peça que só ARGUMENTA que há sinistro, cita a cláusula da apólice ou conta o pedido de outro;
+  · o pedido de penhora ou de bloqueio de dinheiro, ainda que cite a garantia como condição.
+- ataque_garantia_polo: com o tipo acima, o POLO ('ativo'/'passivo') de quem pede. Compare quem assina a
+  peça com os nomes dos 2 polos: o Ministério Público e a Fazenda também podem ser a parte de um polo.
+  null só quando quem pede não está em nenhum dos 2: o pedido vale sem o polo.
+- ataque_garantia_trecho: com o tipo acima, o TRECHO LITERAL do PEDIDO contra a garantia (o que a peça quer
+  que o juízo faça), e não o argumento nem a cláusula da apólice. Sem o trecho, os 3 campos ficam null."""
 
 
 def _build_orfao_prompt_v4(

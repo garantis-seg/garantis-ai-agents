@@ -115,14 +115,17 @@ def reduce_peca_cards(cards: list[dict]) -> dict:
       relevancia = max; tipo_doc = do chunk mais relevante (evita 'outros');
       decisao, recorrente_parte e pedido_parte = chunk com sinal mais forte (transito > natureza >
       tem_decisao);
-      evento_garantia = 1o chunk com evento != nenhum; valores = max não-null/campo;
+      evento_garantia = 1o chunk com evento != nenhum, e a 'apresentacao' só sem outro evento. O `subtipo` que
+      falta nele = o do 1o que o traz;
+      valores = max não-null/campo;
       resumo = concat não-ruido (dedup); cdas/citados = union;
       admin citados = union com o PAPEL consolidado sobre os chunks (`_union_admin`);
       valor_causa_declarado/evidencia = o PAR do último chunk que declarou;
       debito_ou_credito/evidencia = o PAR do chunk de resposta mais forte (debito > credito >
       incerto), não o último;
       objeto_da_acao/evidencia = o PAR do chunk de resposta mais forte (fiscal > incerto > outro);
-      pagamento_declarado_polo/trecho = o PAR do 1o chunk que traz o polo.
+      pagamento_declarado_polo/trecho = o PAR do 1o chunk que traz o polo;
+      ataque_garantia_tipo/polo/trecho = o TRIO do 1o chunk que pede 'acionar'; sem ele, o do 1o 'recusar'.
     Derivados (categoria/status/...) NÃO são reduzidos — re-derive no caller.
     """
     assert cards, "reduce sem cards"
@@ -134,10 +137,13 @@ def reduce_peca_cards(cards: list[dict]) -> dict:
 
     best_dec = max(cards, key=dec_score)
     pago = next((c for c in cards if c.get("pagamento_declarado_polo")), {})
+    ataque = next((c for t in ("acionar", "recusar") for c in cards if c.get("ataque_garantia_tipo") == t), {})
 
-    eg = next((c.get("evento_garantia") for c in cards
-               if (c.get("evento_garantia") or {}).get("tipo", "nenhum") != "nenhum"), None)
-    eg = eg or (cards[0].get("evento_garantia") or {"tipo": "nenhum"})
+    eventos = [c.get("evento_garantia") or {"tipo": "nenhum"} for c in cards]
+    # O juízo não apresenta garantia: na decisão, a 'apresentacao' é o que o relatório conta, e o ato vence.
+    eg = min(eventos, key=lambda e: {"nenhum": 2, "apresentacao": 1}.get(e.get("tipo") or "nenhum", 0))
+    if not eg.get("subtipo") and (subtipo := next((e["subtipo"] for e in eventos if e.get("subtipo")), None)):
+        eg = {**eg, "subtipo": subtipo}
 
     def vmax(field: str):
         vals = [(c.get("valores") or {}).get(field) for c in cards]
@@ -181,6 +187,9 @@ def reduce_peca_cards(cards: list[dict]) -> dict:
         # O polo e o trecho do pagamento declarado andam juntos: os 2 vêm do 1º pedaço que traz o polo.
         "pagamento_declarado_polo": pago.get("pagamento_declarado_polo"),
         "pagamento_declarado_trecho": pago.get("pagamento_declarado_trecho"),
+        "ataque_garantia_tipo": ataque.get("ataque_garantia_tipo"),
+        "ataque_garantia_polo": ataque.get("ataque_garantia_polo"),
+        "ataque_garantia_trecho": ataque.get("ataque_garantia_trecho"),
     }
     if cards[0].get("data"):
         out["data"] = cards[0]["data"]
