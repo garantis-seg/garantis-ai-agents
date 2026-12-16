@@ -912,6 +912,18 @@ def test_10c_hifenizacao_quebras_aspas_e_acentos_sinteticos():
     assert not trecho_confere(curto.replace("004.511", "004.512"), pdf)
 
 
+@pytest.mark.parametrize("corte", ["...", "[...]", "(...)", "[…]"])
+def test_10c_o_corte_marcado_casa_pedaco_a_pedaco(corte):
+    """MUTANTE: sem os colchetes no corte, o pedido com o endereço do fiador cortado vira trecho inventado."""
+    from src.agents.ficha_writer.ferramentas import trecho_confere
+
+    pdf = ("requer a União a intimação do fiador Banco Exemplo (Brasil) S/A, com endereço na Avenida "
+           "Central, 100, para honrar a carta de fiança, mediante o depósito judicial")
+    trecho = f"a intimação do fiador Banco Exemplo (Brasil) S/A {corte} para honrar a carta de fiança"
+    assert trecho_confere(trecho, pdf)
+    assert not trecho_confere(trecho.replace("honrar", "devolver"), pdf)
+
+
 def test_10d_prefixo_e_similar_dao_o_metodo():
     from src.agents.ficha_writer.ferramentas import trecho_confere
 

@@ -212,8 +212,8 @@ def _tokens(normalizado: str) -> list[str]:
 class Casamento:
     """O resultado de `trecho_confere`. Vale como bool.
 
-    `metodo`: `literal` (o trecho inteiro, ou cada pedaço entre "...", está no
-    texto), `prefixo` (os primeiros 80 caracteres estão no texto) ou `similar`
+    `metodo`: `literal` (o trecho inteiro, ou cada pedaço entre "..." ou "[...]",
+    está no texto), `prefixo` (os primeiros 80 caracteres estão no texto) ou `similar`
     (similaridade por token de pelo menos 0,90 com uma janela do texto). None
     quando os 3 falham.
     """
@@ -227,7 +227,7 @@ class Casamento:
 
 
 def _literal(trecho: str, base: str) -> bool:
-    pedacos = [normalizar(p) for p in re.split(r"\.\.\.|…", trecho or "")]
+    pedacos = [normalizar(p) for p in re.split(r"[\[(]?(?:\.\.\.|…)[\])]?", trecho or "")]
     pedacos = [p for p in pedacos if p.strip(" .")]
     return bool(pedacos) and all(p in base for p in pedacos)
 
