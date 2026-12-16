@@ -165,9 +165,6 @@ _NAO_DECLARAM_PAGAMENTO = frozenset({"peticao_inicial", "sentenca", "acordao", "
 _PALAVRA_DE_PAGAMENTO_RE = re.compile(r"pag|quit|liquid|satisf|924", re.IGNORECASE)
 #: O que a peça de parte põe no `evento_garantia`: a oferta da própria garantia. O resto é ato do juízo.
 _OFERTAS_DA_PARTE = frozenset({"apresentacao", "substituicao", "reforco"})
-#: O trecho que ancora o pedido contra a garantia traz a palavra dela: o "-" e a penhora de dinheiro não provam nada.
-_PALAVRA_DE_GARANTIA_RE = re.compile(r"segur|ap[óo]lice|fian[çc]|fiador|garant|cau[çc]|dep[óo]sit|sinistro",
-                                     re.IGNORECASE)
 
 
 def _separa_o_pedido_do_ato(card_data: dict) -> None:
@@ -185,8 +182,8 @@ def _separa_o_pedido_do_ato(card_data: dict) -> None:
         logger.info("L1_ATO_NA_PECA_DE_PARTE mov_id=%s tipo_doc=%s evento=%s", card_data.get("mov_id"), tipo_doc,
                     evento["tipo"])
         card_data["evento_garantia"] = {**evento, "tipo": "nenhum"}
-    if not (de_parte and card_data.get("ataque_garantia_tipo")
-            and _PALAVRA_DE_GARANTIA_RE.search(card_data.get("ataque_garantia_trecho") or "")):
+    trecho = (card_data.get("ataque_garantia_trecho") or "").split()
+    if not (de_parte and card_data.get("ataque_garantia_tipo") and len(trecho) > 2):   # "-" e "null" não são trecho
         card_data["ataque_garantia_tipo"] = card_data["ataque_garantia_polo"] = None
         card_data["ataque_garantia_trecho"] = None
 

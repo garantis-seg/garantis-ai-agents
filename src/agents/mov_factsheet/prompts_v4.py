@@ -240,9 +240,11 @@ _REGRAS_CRUS = """=== REGRAS DOS CAMPOS CRUS (relate, NÃO julgue) ===
   garantia AO depositante). ⛔ Intimar uma PARTE (executado, devedor) a pagar a dívida NÃO é
   acionamento: é o campo abaixo.
 - evento_garantia na PEÇA DE PARTE (petição, recurso, embargos, contestação, contrarrazões, parecer):
-  só a OFERTA da própria garantia ('apresentacao', 'substituicao' ou 'reforco'). A parte PEDE, e o
-  juízo decide: o pedido contra a garantia vai em `ataque_garantia_tipo`, e a concordância com ela e o
-  pedido de levantamento são 'nenhum'.
+  só a OFERTA de quem DÁ a garantia ('apresentacao', 'substituicao' ou 'reforco'). A parte PEDE, e o
+  juízo decide: todo o resto é 'nenhum'. O credor que concorda com a garantia, ou que pede ajuste,
+  reforço ou troca, não oferece, e o pedido de levantamento também não é oferta. O pedido contra a
+  garantia vai em `ataque_garantia_tipo`. Com o evento 'nenhum', o `subtipo` ainda diz de que garantia
+  a peça trata.
 - intimacao_pagamento_polo: o POLO ('ativo'/'passivo') da PARTE que o ato manda intimar para
   PAGAR ou DEPOSITAR a dívida em prazo ("intime-se a executada para pagar o débito em 15
   dias"). null quando o ato não manda pagar, quando só a garantidora é intimada (acionamento),

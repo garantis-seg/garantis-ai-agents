@@ -216,9 +216,10 @@ class EventoGarantiaV4(BaseModel):
             "a dívida NÃO é 'acionamento': ela vai em `intimacao_pagamento_polo`. 'acionamento' "
             "é só a ordem dirigida à GARANTIDORA ou a que converte a garantia em pagamento. "
             "⛔ Na PEÇA DE PARTE (petição, recurso, embargos, contestação, contrarrazões, parecer), só a "
-            "OFERTA da própria garantia: 'apresentacao', 'substituicao' ou 'reforco'. A parte PEDE, e o "
-            "juízo decide: o pedido contra a garantia vai em `ataque_garantia_tipo`, e a concordância com "
-            "ela e o pedido de levantamento são 'nenhum'."
+            "OFERTA de quem DÁ a garantia: 'apresentacao', 'substituicao' ou 'reforco'. A parte PEDE, e o "
+            "juízo decide: todo o resto é 'nenhum'. O credor que concorda com a garantia, ou que pede "
+            "ajuste, reforço ou troca, não oferece, e o pedido de levantamento também não é oferta. O "
+            "pedido contra a garantia vai em `ataque_garantia_tipo`."
         ),
     )
     motivo: Optional[str] = Field(
@@ -236,7 +237,8 @@ class EventoGarantiaV4(BaseModel):
     ]] = Field(
         default=None,
         description=(
-            "Tipo da garantia, SÓ quando há evento de garantia ou `ataque_garantia_tipo`. null caso contrário."
+            "Tipo da garantia, SÓ quando há evento de garantia ou quando a PEÇA DE PARTE trata da garantia do "
+            "processo, ainda que o evento seja 'nenhum'. null caso contrário."
         ),
     )
 

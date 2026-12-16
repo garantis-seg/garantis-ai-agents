@@ -83,6 +83,7 @@ class TestOAtoNaPecaDeParte:
     def test_a_seguradora_que_informa_o_deposito_ainda_prova_o_acionamento(self):
         """O classificador do L2 lê o resumo da petição dela, e não o tipo do evento."""
         card = _card("peticao", "acionamento", resumo_ato="A BMG Seguros S.A. informa que depositou o valor segurado.")
+        assert card["evento_garantia"]["tipo"] == "nenhum"
         assert classify_garantia_doctext([card])["garantia_acionada_tier"] == "seguradora_paga"
 
 
@@ -92,9 +93,14 @@ class TestOPedidoDaParte:
         """O Ministério Público pode pedir sem estar em polo nenhum."""
         assert _pedido(_card(**{**PEDIDO, POLO: polo})) == {**PEDIDO, POLO: polo}
 
-    @pytest.mark.parametrize("trecho", [None, "", "-", "null", "requer a penhora on-line via BACENJUD"])
-    def test_sem_o_trecho_que_cita_a_garantia_nao_ha_pedido(self, trecho):
+    @pytest.mark.parametrize("trecho", [None, "", "-", "null"])
+    def test_sem_o_trecho_nao_ha_pedido(self, trecho):
         assert _pedido(_card(**{**PEDIDO, TRECHO: trecho})) == VAZIO
+
+    def test_o_trecho_vale_sem_a_palavra_garantia(self):
+        """Uma lista de palavras apagou a recusa real de uma credora: a frase só fala da "substituição"."""
+        recusa = {TIPO: "recusar", POLO: "ativo", TRECHO: "opõe-se à substituição pretendida e requer o indeferimento"}
+        assert _pedido(_card(**recusa)) == recusa
 
     def test_sem_o_tipo_o_polo_e_o_trecho_tambem_saem(self):
         assert _pedido(_card(**{**PEDIDO, TIPO: None})) == VAZIO
