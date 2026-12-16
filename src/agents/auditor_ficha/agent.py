@@ -3,8 +3,8 @@
 Stateless. A auditoria mora em `agent_v3.py`: o auditor abre os autos (o
 `nucleo` e o `indice_navegavel` do request) e cada item dos baldes leva prova
 de documento. Este modulo guarda o que vale para ela inteira: o veredito
-calculado pelo codigo, a ancora da regra, a conferencia dos alertas, o texto
-das pendencias e a resposta de falha.
+calculado pelo codigo, a ancora da regra, a conferencia dos alertas e a
+resposta de falha.
 
 Modelo DIFERENTE do redator, por desenho: o mesmo modelo que escreveu
 confirmaria os proprios erros. O papel `ficha_auditoria_texto` do registro
@@ -50,7 +50,7 @@ def calcular_veredito(balde1: list[ItemBalde1], balde2: list[ItemBalde2]) -> str
     - `retida`: so com item do balde 2 de grau `alta`.
     - `aprovada_com_correcoes`: ha balde 1 e nenhum balde 2 de grau alta.
     - `aprovada`: nenhum balde 1 e nenhum balde 2 de grau alta. Balde 2 de
-      grau media ou baixa nao muda o veredito: vira pendencia no `meta`.
+      grau media ou baixa nao muda o veredito.
     """
     if any(p.grau == "alta" for p in balde2):
         return "retida"
@@ -94,22 +94,6 @@ def erros_de_alertas(saida: SaidaAuditor, request: AuditarFichaRequest) -> list[
 
 # ── Montagem da resposta ───────────────────────────────────────────────────
 
-
-def _pendencias(veredito: str, balde2: list[ItemBalde2]) -> list[str]:
-    """O balde 2 em texto, para o `pendencias` que o shared ja carrega ao `meta`.
-
-    O shared atual so le `aprovado`, `reprovacoes` e `pendencias`. Com isso, o
-    balde 2 ja chega ao `meta` antes da migracao da S6 do worker.
-    """
-    out = []
-    if veredito == "retida":
-        out.append("[S6] Ficha RETIDA: o balde 2 tem pendencia de grau alta.")
-    for p in balde2:
-        out.append(
-            f"[S6 balde 2 · {p.grau}] {p.campo}: {p.pendencia} "
-            f"(evidencia: {p.evidencia}; recomendacao: {p.recomendacao})"
-        )
-    return out
 
 
 def _falha(

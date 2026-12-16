@@ -151,7 +151,7 @@ _SO_DO_V2 = {
 
 #: O que o v3 importa destes módulos. O scanner tem de achar cada um.
 _DO_V3 = {
-    agent_mod: ("calcular_veredito", "erros_de_alertas", "_ancorar", "_falha", "_pendencias",
+    agent_mod: ("calcular_veredito", "erros_de_alertas", "_ancorar", "_falha",
                 "MAX_RODADAS", "DEFAULT_MODEL"),
     prompts_mod: ("build_prompt_de_correcao", "_build_regra_de_decisao", "_fence",
                   "_build_checklist", "_build_baldes"),
