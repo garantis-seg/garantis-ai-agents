@@ -176,10 +176,10 @@ def _separa_o_pedido_do_ato(card_data: dict, pedaco: bool = False) -> None:
 
     ⛔ Só o `tipo` sai: o portão da extração de apólice lê o `subtipo`, e o classificador do acionamento lê o
     `motivo` (garantis-shared). ⛔ O `_NAO_DECLARAM_PAGAMENTO` não serve aqui: a petição inicial é peça de parte."""
-    from garantis_shared.engine_v6.layer1_mov_factsheet.derivacoes import derivar_categoria
+    from garantis_shared.engine_v6.layer1_mov_factsheet.derivacoes import e_peca_de_parte
 
     tipo_doc = card_data.get("tipo_doc")
-    de_parte = derivar_categoria(tipo_doc) == "peticao" or tipo_doc == "parecer"   # o do Ministério Público
+    de_parte = e_peca_de_parte(tipo_doc)
     evento = card_data.get("evento_garantia") or {}
     if de_parte and evento.get("tipo", "nenhum") not in _OFERTAS_DA_PARTE | {"nenhum"}:
         logger.info("L1_ATO_NA_PECA_DE_PARTE mov_id=%s tipo_doc=%s evento=%s", card_data.get("mov_id"), tipo_doc,

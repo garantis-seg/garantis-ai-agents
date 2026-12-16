@@ -81,8 +81,10 @@ def test_old_hard_signal_media_survives_cap_squeeze():
 
 
 def test_a_peca_de_parte_sobre_a_garantia_fica_com_o_evento_nenhum():
-    """A parte pede, e o evento dela é 'nenhum'. Quem diz que a peça trata da garantia é o `subtipo`."""
-    antiga = _m(1, "baixa", data="2018-01-01")
-    antiga.evento_garantia = {"tipo": "nenhum", "subtipo": "fianca_bancaria"}
-    kept, _ = _filtered_cards([antiga, *(_m(1000 + i) for i in range(300))])
-    assert antiga.mov_id in {m.mov_id for m in kept}
+    """A parte pede, e o evento dela é 'nenhum'. Quem diz que a peça trata da garantia é o `subtipo`. A consulta da
+    SUSEP também traz o `subtipo`, e segue cortável."""
+    peca, anexo = _m(1, "baixa", data="2018-01-01"), _m(2, "baixa", data="2018-01-01")
+    peca.tipo_doc, anexo.tipo_doc = "peticao", "prova_anexa"
+    peca.evento_garantia = anexo.evento_garantia = {"tipo": "nenhum", "subtipo": "fianca_bancaria"}
+    kept, _ = _filtered_cards([peca, anexo, *(_m(1000 + i) for i in range(300))])
+    assert {peca.mov_id, anexo.mov_id} & {m.mov_id for m in kept} == {peca.mov_id}
