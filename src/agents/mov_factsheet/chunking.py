@@ -122,7 +122,8 @@ def reduce_peca_cards(cards: list[dict]) -> dict:
       debito_ou_credito/evidencia = o PAR do chunk de resposta mais forte (debito > credito >
       incerto), não o último;
       objeto_da_acao/evidencia = o PAR do chunk de resposta mais forte (fiscal > incerto > outro);
-      pagamento_declarado_polo/trecho = o PAR do 1o chunk que traz o polo.
+      pagamento_declarado_polo/trecho = o PAR do 1o chunk que traz o polo;
+      ataque_garantia_tipo/polo/trecho = o TRIO do 1o chunk que pede 'acionar'; sem ele, o do 1o 'recusar'.
     Derivados (categoria/status/...) NÃO são reduzidos — re-derive no caller.
     """
     assert cards, "reduce sem cards"
@@ -134,6 +135,7 @@ def reduce_peca_cards(cards: list[dict]) -> dict:
 
     best_dec = max(cards, key=dec_score)
     pago = next((c for c in cards if c.get("pagamento_declarado_polo")), {})
+    ataque = next((c for t in ("acionar", "recusar") for c in cards if c.get("ataque_garantia_tipo") == t), {})
 
     eg = next((c.get("evento_garantia") for c in cards
                if (c.get("evento_garantia") or {}).get("tipo", "nenhum") != "nenhum"), None)
@@ -181,6 +183,9 @@ def reduce_peca_cards(cards: list[dict]) -> dict:
         # O polo e o trecho do pagamento declarado andam juntos: os 2 vêm do 1º pedaço que traz o polo.
         "pagamento_declarado_polo": pago.get("pagamento_declarado_polo"),
         "pagamento_declarado_trecho": pago.get("pagamento_declarado_trecho"),
+        "ataque_garantia_tipo": ataque.get("ataque_garantia_tipo"),
+        "ataque_garantia_polo": ataque.get("ataque_garantia_polo"),
+        "ataque_garantia_trecho": ataque.get("ataque_garantia_trecho"),
     }
     if cards[0].get("data"):
         out["data"] = cards[0]["data"]

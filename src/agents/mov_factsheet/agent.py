@@ -163,10 +163,36 @@ _NAO_DECLARAM_PAGAMENTO = frozenset({"peticao_inicial", "sentenca", "acordao", "
                                      "voto", "citacao", "mandado", "intimacao"})
 #: O trecho que ancora o pagamento traz a palavra dele: o trecho sem ela ("-", "null") nao prova nada.
 _PALAVRA_DE_PAGAMENTO_RE = re.compile(r"pag|quit|liquid|satisf|924", re.IGNORECASE)
+#: O que a peça de parte põe no `evento_garantia`: a oferta da própria garantia. O resto é ato do juízo.
+_OFERTAS_DA_PARTE = frozenset({"apresentacao", "substituicao", "reforco"})
+#: O trecho que ancora o pedido contra a garantia traz a palavra dela: o "-" e a penhora de dinheiro não provam nada.
+_PALAVRA_DE_GARANTIA_RE = re.compile(r"segur|ap[óo]lice|fian[çc]|fiador|garant|cau[çc]|dep[óo]sit|sinistro",
+                                     re.IGNORECASE)
+
+
+def _separa_o_pedido_do_ato(card_data: dict) -> None:
+    """A parte pede, e o juízo decide. Na peça de parte, o `evento_garantia` fica só com a oferta. Fora dela, ou sem
+    o trecho, o card não traz pedido contra a garantia. Roda ANTES do G6, que deriva do evento o status e o pivô.
+
+    ⛔ Só o `tipo` sai: o portão da extração de apólice lê o `subtipo`, e o classificador do acionamento lê o
+    `motivo` (garantis-shared). ⛔ O `_NAO_DECLARAM_PAGAMENTO` não serve aqui: a petição inicial é peça de parte."""
+    from garantis_shared.engine_v6.layer1_mov_factsheet.derivacoes import derivar_categoria
+
+    tipo_doc = card_data.get("tipo_doc")
+    de_parte = derivar_categoria(tipo_doc) == "peticao" or tipo_doc == "parecer"   # o do Ministério Público
+    evento = card_data.get("evento_garantia") or {}
+    if de_parte and evento.get("tipo", "nenhum") not in _OFERTAS_DA_PARTE | {"nenhum"}:
+        logger.info("L1_ATO_NA_PECA_DE_PARTE mov_id=%s tipo_doc=%s evento=%s", card_data.get("mov_id"), tipo_doc,
+                    evento["tipo"])
+        card_data["evento_garantia"] = {**evento, "tipo": "nenhum"}
+    if not (de_parte and card_data.get("ataque_garantia_tipo")
+            and _PALAVRA_DE_GARANTIA_RE.search(card_data.get("ataque_garantia_trecho") or "")):
+        card_data["ataque_garantia_tipo"] = card_data["ataque_garantia_polo"] = None
+        card_data["ataque_garantia_trecho"] = None
 
 
 def _build_card_v4(parsed: dict, mov: "MovInput", card_cls=None, *,
-                   sem_corpo: bool = False, classe: Optional[str] = None) -> dict:
+                   sem_corpo: bool = False, classe: Optional[str] = None, texto: Optional[str] = None) -> dict:
     """Caminho v4 (fatos neutros): valida o card, injeta identidade pos-parse (mov_id/data
     NAO sao emitidos pela LLM — ficam fora do response_schema) e aplica os derivados
     sujeito-INDEPENDENTES no ponto comum G6 (categoria/status_garantia/relevante/peca_pivo).
@@ -174,7 +200,10 @@ def _build_card_v4(parsed: dict, mov: "MovInput", card_cls=None, *,
     on-read na Fase 3.
 
     card_cls: classe de validacao do ramo (default MovFactSheetCardV4; o ramo PETICAO
-    passa PeticaoExtractCardV4 — superset; validar com a base DROPARIA cdas/citados)."""
+    passa PeticaoExtractCardV4 — superset; validar com a base DROPARIA cdas/citados).
+
+    texto: o que o modelo leu, para conferir o trecho que ele copiou. None = ele leu a imagem."""
+    from ..ficha_writer.ferramentas import trecho_confere
     from .schemas_v4 import MovFactSheetCardV4
     from garantis_shared.engine_v6.layer1_mov_factsheet.derivacoes import (
         aplicar_derivados_sujeito_indep,
@@ -205,6 +234,13 @@ def _build_card_v4(parsed: dict, mov: "MovInput", card_cls=None, *,
             or not card_data.get("pagamento_declarado_polo")
             or not _PALAVRA_DE_PAGAMENTO_RE.search(card_data.get("pagamento_declarado_trecho") or "")):
         card_data["pagamento_declarado_polo"] = card_data["pagamento_declarado_trecho"] = None
+    trecho = card_data.get("ataque_garantia_trecho")
+    inventado = bool(trecho and texto and not trecho_confere(trecho, texto))
+    if inventado:
+        logger.warning("L1_PEDIDO_SEM_TRECHO mov_id=%s tipo_doc=%s", mov.mov_id, card_data.get("tipo_doc"))
+    if classe == "peticao" or sem_corpo or inventado:   # o prompt do 1P não traz a regra do pedido
+        card_data["ataque_garantia_tipo"] = None
+    _separa_o_pedido_do_ato(card_data)
     # Os 2 nomes só valem com o que eles explicam: o resultado do recurso e o pedido julgado. As 2
     # travas acima zeram os 2 campos da decisão, e a petição não tem nenhum deles.
     decisao = card_data.get("decisao") or {}
@@ -409,6 +445,8 @@ async def classify_mov_factsheet(
             card_cls=response_schema if classe in ("peticao", "doc_incerto") else None,
             sem_corpo=_sem_corpo(mov, docs_typed),
             classe=classe,
+            texto=(None if (response.metadata or {}).get("model_variant") == MODEL_VARIANT_VISION
+                   else "\n".join([mov.texto or "", *(d.text_content or "" for d in docs_typed)])),
         )
     except (json.JSONDecodeError, Exception) as e:
         # L1_PARSE_FAIL diag: finish_reason distingue MAX_TOKENS / STOP-
@@ -553,5 +591,6 @@ def _reduce_peca_and_rederive(cards: list[dict]) -> dict:
         aplicar_derivados_sujeito_indep,
     )
     reduced = reduce_peca_cards(cards)
+    _separa_o_pedido_do_ato(reduced)          # o `tipo_doc` de um pedaço e o evento de outro
     aplicar_derivados_sujeito_indep(reduced)  # re-derive na base reduzida
     return reduced

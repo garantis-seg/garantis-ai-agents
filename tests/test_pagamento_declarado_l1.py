@@ -30,10 +30,10 @@ class TestOSchema:
         assert set(typing.get_args(typing.get_args(polo.annotation)[0])) == {"ativo", "passivo"}
         assert typing.get_args(trecho.annotation) == (str, type(None))
 
-    def test_os_2_campos_sao_os_ultimos_do_card(self):
+    def test_os_2_campos_vem_depois_dos_antigos(self):
         """Sob constrained decoding a ordem dos campos é a ordem da saída: no fim, os campos antigos
-        saem como antes."""
-        assert list(MovFactSheetCardV4.model_fields)[-2:] == [POLO, TRECHO]
+        saem como antes. Depois deles, só os 3 do pedido contra a garantia."""
+        assert list(MovFactSheetCardV4.model_fields)[-5:-3] == [POLO, TRECHO]
 
     def test_a_descricao_tira_o_ato_do_juizo_o_parcelamento_as_custas_e_a_garantia(self):
         """Cada termo é uma peça que fala de pagamento sem que a dívida esteja paga. A quitação de 1 CDA só vale

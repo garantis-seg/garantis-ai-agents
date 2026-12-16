@@ -214,7 +214,11 @@ class EventoGarantiaV4(BaseModel):
             "garantidora a pagar/depositar); 'nenhum' quando a mov não trata de garantia. "
             "⛔ A intimação de uma PARTE (executado, devedor, exequente) para pagar ou depositar "
             "a dívida NÃO é 'acionamento': ela vai em `intimacao_pagamento_polo`. 'acionamento' "
-            "é só a ordem dirigida à GARANTIDORA ou a que converte a garantia em pagamento."
+            "é só a ordem dirigida à GARANTIDORA ou a que converte a garantia em pagamento. "
+            "⛔ Na PEÇA DE PARTE (petição, recurso, embargos, contestação, contrarrazões, parecer), só a "
+            "OFERTA da própria garantia: 'apresentacao', 'substituicao' ou 'reforco'. A parte PEDE, e o "
+            "juízo decide: o pedido contra a garantia vai em `ataque_garantia_tipo`, e a concordância com "
+            "ela e o pedido de levantamento são 'nenhum'."
         ),
     )
     motivo: Optional[str] = Field(
@@ -231,7 +235,9 @@ class EventoGarantiaV4(BaseModel):
         "deposito_judicial", "penhora", "fiduciaria", "outras",
     ]] = Field(
         default=None,
-        description="Tipo da garantia, SÓ quando há evento de garantia. null caso contrário.",
+        description=(
+            "Tipo da garantia, SÓ quando há evento de garantia ou `ataque_garantia_tipo`. null caso contrário."
+        ),
     )
 
 
@@ -389,6 +395,49 @@ class MovFactSheetCardV4(BaseModel):
             "pede a extinção por pagamento, COPIADO, nunca parafraseado, até ~300 caracteres. "
             "Inclua o NÚMERO da CDA ou do débito quando a peça o traz junto da declaração. null "
             "sempre que `pagamento_declarado_polo` for null."
+        ),
+    )
+    # O que a PARTE pede contra a garantia, fora do campo do ato do juízo (`evento_garantia`): a parte pede, e o
+    # juízo decide. Mora só no `summary` do card, como o pagamento declarado, e o TRECHO é a âncora: sem ele, o
+    # card não afirma o pedido (`_separa_o_pedido_do_ato`). O POLO pode faltar: o Ministério Público pede sem ser
+    # parte. ⛔ Não é o `pedido_parte`, que é o NOME de quem fez o pedido que o ato julga.
+    ataque_garantia_tipo: Optional[Literal["acionar", "recusar"]] = Field(
+        default=None,
+        description=(
+            "O que a PEÇA de uma PARTE ou do Ministério Público (petição, recurso, embargos, parecer) PEDE ao "
+            "juízo CONTRA a GARANTIA do processo (seguro garantia, fiança, depósito). 'acionar'=pede que a "
+            "garantia seja PAGA: que a GARANTIDORA (a seguradora, o fiador) seja intimada a pagar, depositar "
+            "ou honrar a garantia, que o juízo reconheça o SINISTRO, ou que ele execute, liquide ou converta "
+            "a garantia em pagamento. 'recusar'=o CREDOR que ela protege NÃO A ACEITA: ele a recusa, ou pede que o "
+            "juízo não a aceite, a declare inidônea ou mande trocá-la por outra forma de garantia. O pedido "
+            "SUCESSIVO, SUBSIDIÁRIO ou SOB CONDIÇÃO ('sob pena de sinistro') conta. Com os 2 pedidos na peça, "
+            "'acionar'. "
+            "⛔ null quando: o documento é do juízo ou da secretaria (a ordem vai em `evento_garantia`); a peça "
+            "é a DEFESA do executado, da seguradora ou do fiador: quem impugna o acionamento, ou diz que a "
+            "apólice não cobre, não quer pagar, e isso não é 'recusar'; a peça concorda com a garantia, a "
+            "oferece ou só a menciona; a peça aponta defeito e pede só o AJUSTE (endosso, correção, complemento, "
+            "renovação, documento); a peça só ARGUMENTA que há sinistro, cita a cláusula da apólice ou conta o "
+            "pedido de outro, sem pedir; o pedido é de penhora ou de bloqueio de dinheiro, ainda que cite a "
+            "garantia como condição. "
+            "⛔ Não invente: sem o trecho que pede, null."
+        ),
+    )
+    ataque_garantia_polo: Optional[Literal["ativo", "passivo"]] = Field(
+        default=None,
+        description=(
+            "Com o `ataque_garantia_tipo`: o POLO de quem pede ('ativo' OU 'passivo', neutro). Compare quem "
+            "assina a peça com os nomes dos 2 polos do CONTEXTO DO PROCESSO: o Ministério Público e a Fazenda "
+            "também podem ser a parte de um polo. null só quando quem pede não está em nenhum dos 2 ou quando "
+            "não dá para saber: o pedido vale sem o polo."
+        ),
+    )
+    ataque_garantia_trecho: Optional[str] = Field(
+        default=None,
+        description=(
+            "Com o `ataque_garantia_tipo`: o TRECHO LITERAL do PEDIDO contra a garantia, COPIADO, nunca "
+            "parafraseado, até ~300 caracteres: o que a peça quer que o juízo faça, com a garantia ou a "
+            "garantidora que ele cita. ⛔ Não é o argumento nem a cláusula da apólice. null sempre que "
+            "`ataque_garantia_tipo` for null."
         ),
     )
 
