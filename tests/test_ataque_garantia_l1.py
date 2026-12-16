@@ -195,11 +195,19 @@ class TestAPecaEmPedacos:
         assert (out["tipo_doc"], out["evento_garantia"]["tipo"], out["peca_pivo"]["e_pivo"]) == (
             tipo_doc, evento, evento == "aceitacao")
 
-    def test_a_oferta_vale_depois_da_decisao_transcrita(self):
+    @pytest.mark.parametrize("ordem", [1, -1])
+    def test_o_ato_do_juizo_vence_a_oferta_que_ele_relata(self, ordem):
+        """O relatório conta a oferta. Com ela no 1º pedaço, o acórdão que aceitou a garantia saía como oferta."""
+        cards = [_pedaco("peticao", "apresentacao", relevancia_merito="media"), _pedaco("acordao", "aceitacao")]
+        out = _reduce_peca_and_rederive(cards[::ordem])
+        assert (out["evento_garantia"]["tipo"], out["peca_pivo"]["e_pivo"]) == ("aceitacao", True)
+
+    @pytest.mark.parametrize("oferta", ["apresentacao", "substituicao"])
+    def test_a_oferta_vale_depois_da_decisao_transcrita(self, oferta):
         """A decisão do 1º pedaço saía do card, e a oferta do 2º ia junto."""
         cards = [_pedaco("decisao_interlocutoria", "recusa", relevancia_merito="media"),
-                 _pedaco("peticao", "substituicao")]
-        assert _reduce_peca_and_rederive(cards)["evento_garantia"]["tipo"] == "substituicao"
+                 _pedaco("peticao", oferta)]
+        assert _reduce_peca_and_rederive(cards)["evento_garantia"]["tipo"] == oferta
 
     def test_o_ato_do_juizo_em_pedacos_segue_ato_e_sem_pedido(self):
         cards = [_pedaco("decisao_interlocutoria", "acionamento"),

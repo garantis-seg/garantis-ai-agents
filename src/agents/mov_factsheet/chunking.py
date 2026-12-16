@@ -115,7 +115,8 @@ def reduce_peca_cards(cards: list[dict]) -> dict:
       relevancia = max; tipo_doc = do chunk mais relevante (evita 'outros');
       decisao, recorrente_parte e pedido_parte = chunk com sinal mais forte (transito > natureza >
       tem_decisao);
-      evento_garantia = 1o chunk com evento != nenhum, e o `subtipo` que falta nele = o do 1o que o traz;
+      evento_garantia = 1o chunk com evento != nenhum, e a 'apresentacao' só sem outro evento. O `subtipo` que
+      falta nele = o do 1o que o traz;
       valores = max não-null/campo;
       resumo = concat não-ruido (dedup); cdas/citados = union;
       admin citados = union com o PAPEL consolidado sobre os chunks (`_union_admin`);
@@ -139,7 +140,8 @@ def reduce_peca_cards(cards: list[dict]) -> dict:
     ataque = next((c for t in ("acionar", "recusar") for c in cards if c.get("ataque_garantia_tipo") == t), {})
 
     eventos = [c.get("evento_garantia") or {"tipo": "nenhum"} for c in cards]
-    eg = next((e for e in eventos if e.get("tipo", "nenhum") != "nenhum"), eventos[0])
+    # O juízo não apresenta garantia: na decisão, a 'apresentacao' é o que o relatório conta, e o ato vence.
+    eg = min(eventos, key=lambda e: {"nenhum": 2, "apresentacao": 1}.get(e.get("tipo") or "nenhum", 0))
     if not eg.get("subtipo") and (subtipo := next((e["subtipo"] for e in eventos if e.get("subtipo")), None)):
         eg = {**eg, "subtipo": subtipo}
 
