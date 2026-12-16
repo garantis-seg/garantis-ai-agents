@@ -167,9 +167,12 @@ _PALAVRA_DE_PAGAMENTO_RE = re.compile(r"pag|quit|liquid|satisf|924", re.IGNORECA
 _OFERTAS_DA_PARTE = frozenset({"apresentacao", "substituicao", "reforco"})
 
 
-def _separa_o_pedido_do_ato(card_data: dict) -> None:
+def _separa_o_pedido_do_ato(card_data: dict, pedaco: bool = False) -> None:
     """A parte pede, e o juízo decide. Na peça de parte, o `evento_garantia` fica só com a oferta. Fora dela, ou sem
     o trecho, o card não traz pedido contra a garantia. Roda ANTES do G6, que deriva do evento o status e o pivô.
+
+    `pedaco`: o card é de 1 pedaço da peça grande. O evento cai já aqui, pelo rótulo do pedaço, e cai de novo no
+    `_reduce_peca_and_rederive`, pelo da peça. O pedido só se confere lá: o pedaço que o traz pode sair como anexo.
 
     ⛔ Só o `tipo` sai: o portão da extração de apólice lê o `subtipo`, e o classificador do acionamento lê o
     `motivo` (garantis-shared). ⛔ O `_NAO_DECLARAM_PAGAMENTO` não serve aqui: a petição inicial é peça de parte."""
@@ -182,6 +185,8 @@ def _separa_o_pedido_do_ato(card_data: dict) -> None:
         logger.info("L1_ATO_NA_PECA_DE_PARTE mov_id=%s tipo_doc=%s evento=%s", card_data.get("mov_id"), tipo_doc,
                     evento["tipo"])
         card_data["evento_garantia"] = {**evento, "tipo": "nenhum"}
+    if pedaco:
+        return
     trecho = (card_data.get("ataque_garantia_trecho") or "").split()
     if not (de_parte and card_data.get("ataque_garantia_tipo") and len(trecho) > 2):   # "-" e "null" não são trecho
         card_data["ataque_garantia_tipo"] = card_data["ataque_garantia_polo"] = None
@@ -202,7 +207,7 @@ def _build_card_v4(parsed: dict, mov: "MovInput", card_cls=None, *,
 
     texto: o que o modelo leu, para conferir o trecho que ele copiou. None = ele leu a imagem.
 
-    pedaco: o card é de 1 pedaço da peça grande, e quem separa o pedido do ato é o `_reduce_peca_and_rederive`."""
+    pedaco: o card é de 1 pedaço da peça grande (`_separa_o_pedido_do_ato`)."""
     from ..ficha_writer.ferramentas import trecho_confere
     from .schemas_v4 import MovFactSheetCardV4
     from garantis_shared.engine_v6.layer1_mov_factsheet.derivacoes import (
@@ -240,8 +245,7 @@ def _build_card_v4(parsed: dict, mov: "MovInput", card_cls=None, *,
         logger.warning("L1_PEDIDO_SEM_TRECHO mov_id=%s tipo_doc=%s", mov.mov_id, card_data.get("tipo_doc"))
     if classe == "peticao" or sem_corpo or inventado:   # o prompt do 1P não traz a regra do pedido
         card_data["ataque_garantia_tipo"] = None
-    if not pedaco:
-        _separa_o_pedido_do_ato(card_data)
+    _separa_o_pedido_do_ato(card_data, pedaco)
     # Os 2 nomes só valem com o que eles explicam: o resultado do recurso e o pedido julgado. As 2
     # travas acima zeram os 2 campos da decisão, e a petição não tem nenhum deles.
     decisao = card_data.get("decisao") or {}
@@ -592,7 +596,7 @@ def _reduce_peca_and_rederive(cards: list[dict]) -> dict:
     from garantis_shared.engine_v6.layer1_mov_factsheet.derivacoes import (
         aplicar_derivados_sujeito_indep,
     )
-    # O rótulo de 1 pedaço (um anexo, a decisão transcrita) não diz o que a peça é: quem separa é o tipo dela.
+    # O rótulo de 1 pedaço (um anexo, a decisão transcrita) não diz o que a peça é: aqui vale o tipo dela.
     tipo_doc = reduce_peca_cards(cards)["tipo_doc"]
     cards = [{**c, "tipo_doc": tipo_doc} for c in cards]
     for c in cards:

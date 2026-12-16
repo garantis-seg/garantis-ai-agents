@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import json
 import typing
+from functools import partial
 from types import SimpleNamespace
 
 import pytest
@@ -44,11 +45,13 @@ def _le(monkeypatch, corpo: str, resposta, variante: str = "text") -> dict:
         documentos_anexados=[{"doc_key": "d", "titulo": "PETIÇÃO", "text_content": corpo}]))["card"]
 
 
-def _card(tipo_doc="peticao", evento="nenhum", classe="1B", sem_corpo=False, card_cls=None, **campos) -> dict:
+def _card(tipo_doc="peticao", evento="nenhum", classe="1B", sem_corpo=False, card_cls=None, pedaco=False,
+          **campos) -> dict:
     parsed = {"resumo_ato": "x", "tipo_doc": tipo_doc, "relevancia_merito": "alta",
               "evento_garantia": {"tipo": evento, "motivo": "valor insuficiente", "subtipo": "seguro_garantia"},
               **campos}
-    return _build_card_v4(parsed, MovInput(mov_id="m", texto="x"), card_cls=card_cls, sem_corpo=sem_corpo, classe=classe)
+    return _build_card_v4(parsed, MovInput(mov_id="m", texto="x"), card_cls=card_cls, sem_corpo=sem_corpo, classe=classe,
+                          pedaco=pedaco)
 
 
 def _pedido(card: dict) -> dict:
@@ -155,17 +158,20 @@ class TestOPedidoDaParte:
         assert _pedido(_le(monkeypatch, corpo, lambda prompt: PEDIDO, variante)) == esperado
 
 
+_pedaco = partial(_card, pedaco=True)
+
+
 class TestAPecaEmPedacos:
     def test_os_3_campos_vem_do_mesmo_pedaco_e_acionar_vence(self):
         """Fora da junção, a peça grande perderia o pedido em silêncio."""
         recusa = {TIPO: "recusar", POLO: "passivo", TRECHO: "não aceita a fiança"}
-        cards = [_card(**recusa), _card(), _card(**PEDIDO)]
+        cards = [_pedaco(**recusa), _pedaco(), _pedaco(**PEDIDO)]
         assert _pedido(_reduce_peca_and_rederive(cards)) == PEDIDO
         assert _pedido(_reduce_peca_and_rederive(cards[:2])) == recusa
 
     def test_o_evento_de_um_pedaco_nao_vira_ato_na_peca_de_parte(self):
         """O 2º pedaço transcreve a decisão, e o `tipo_doc` da peça vem do 1º."""
-        cards = [_card("peticao"), _card("decisao_interlocutoria", "acionamento")]
+        cards = [_pedaco("peticao"), _pedaco("decisao_interlocutoria", "acionamento")]
         out = _reduce_peca_and_rederive(cards)
         assert (out["tipo_doc"], out["evento_garantia"]["tipo"], out["status_garantia_pos_mov"]) == (
             "peticao", "nenhum", "nenhum")
@@ -179,20 +185,32 @@ class TestAPecaEmPedacos:
                    if "[PARTE 2/2" in prompt else {"relevancia_merito": "alta"})
         assert (card["tipo_doc"], _pedido(card)) == ("peticao", PEDIDO)
 
+    @pytest.mark.parametrize("tipo_doc, evento", [
+        ("apolice_seguro_garantia", "nenhum"), ("decisao_interlocutoria", "nenhum"), ("acordao", "aceitacao")])
+    def test_o_evento_do_pedaco_de_parte_cai_com_outro_rotulo_na_peca(self, tipo_doc, evento):
+        """O anexo ou a decisão dava o rótulo da peça, e a recusa pedida no 1º pedaço virava "recusado" e peça-pivô.
+        No acórdão, ela ainda escondia o evento que o juízo decidiu."""
+        cards = [_pedaco("peticao", "recusa", relevancia_merito="media"), _pedaco(tipo_doc, evento)]
+        out = _reduce_peca_and_rederive(cards)
+        assert (out["tipo_doc"], out["evento_garantia"]["tipo"], out["peca_pivo"]["e_pivo"]) == (
+            tipo_doc, evento, evento == "aceitacao")
+
     def test_a_oferta_vale_depois_da_decisao_transcrita(self):
         """A decisão do 1º pedaço saía do card, e a oferta do 2º ia junto."""
-        cards = [_card("decisao_interlocutoria", "recusa", relevancia_merito="media"), _card("peticao", "substituicao")]
+        cards = [_pedaco("decisao_interlocutoria", "recusa", relevancia_merito="media"),
+                 _pedaco("peticao", "substituicao")]
         assert _reduce_peca_and_rederive(cards)["evento_garantia"]["tipo"] == "substituicao"
 
     def test_o_ato_do_juizo_em_pedacos_segue_ato_e_sem_pedido(self):
-        cards = [_card("decisao_interlocutoria", "acionamento"), _card("peticao", relevancia_merito="media", **PEDIDO)]
+        cards = [_pedaco("decisao_interlocutoria", "acionamento"),
+                 _pedaco("peticao", relevancia_merito="media", **PEDIDO)]
         out = _reduce_peca_and_rederive(cards)
         assert (out["evento_garantia"]["tipo"], out["peca_pivo"]["e_pivo"], _pedido(out)) == ("acionamento", True, VAZIO)
 
     def test_o_subtipo_vem_do_pedaco_que_o_traz(self):
         """O portão da apólice lê o `subtipo`. Sem evento na peça, valia o do 1º pedaço, ainda que vazio."""
-        sem = _card("peticao", evento_garantia={"tipo": "nenhum"})
-        eg = _reduce_peca_and_rederive([sem, _card("peticao", "recusa")])["evento_garantia"]
+        sem = _pedaco("peticao", evento_garantia={"tipo": "nenhum"})
+        eg = _reduce_peca_and_rederive([sem, _pedaco("peticao", "recusa")])["evento_garantia"]
         assert (eg["tipo"], eg["subtipo"]) == ("nenhum", "seguro_garantia")
 
 
