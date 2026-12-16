@@ -21,7 +21,7 @@ import src.agents.mov_factsheet.agent as l1
 from src.agents.mov_factsheet.agent import _build_card_v4, _reduce_peca_and_rederive
 from src.agents.mov_factsheet.prompts_v4 import _REGRAS_CRUS
 from src.agents.mov_factsheet.schemas import MovInput
-from src.agents.mov_factsheet.schemas_v4 import MovFactSheetCardV4, PeticaoExtractCardV4
+from src.agents.mov_factsheet.schemas_v4 import EventoGarantiaV4, MovFactSheetCardV4, PeticaoExtractCardV4
 
 TIPO, POLO, TRECHO = CAMPOS = ("ataque_garantia_tipo", "ataque_garantia_polo", "ataque_garantia_trecho")
 SINISTRO = "requer, sucessivamente, que a seguradora seja chamada a cumprir a apólice"
@@ -69,6 +69,8 @@ class TestOAtoNaPecaDeParte:
         """O portão da extração de apólice lê o `subtipo`, e a poda dele não volta."""
         eg = _card("peticao", "recusa")["evento_garantia"]
         assert eg["subtipo"] in GATEKEEPER_GARANTIA_TIPOS and eg["motivo"] == "valor insuficiente"
+        assert "Com o evento 'nenhum', o `subtipo` ainda diz" in _REGRAS_CRUS
+        assert "quando a PEÇA DE PARTE trata" in EventoGarantiaV4.model_fields["subtipo"].description
 
     @pytest.mark.parametrize("evento", ["apresentacao", "substituicao", "reforco"])
     def test_a_oferta_da_parte_fica(self, evento):
