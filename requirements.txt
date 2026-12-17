@@ -120,7 +120,9 @@ pypdf>=4.0.0
 # 1.1121.0 (garantis-shared#1049): traz a `e_peca_de_parte` (`derivacoes.py`), que a leitura do L1 e o
 # corte do processo gigante no L2 importam. Versao lida do LOG do publish.
 # ⚠️ Bump ATOMICO com a separacao do pedido e do ato deste PR.
-garantis-shared==1.1121.0
+# 1.1128.0: traz a `CAUSA_DA_GARANTIA` (`garantia_doctext_classifier.py`), que o teste cruzado da causa do L1
+# importa (`tests/test_causa_suspensao_l1.py`). Versao lida do LOG do publish.
+garantis-shared==1.1128.0
 
 # Dev dependencies (optional)
 # pytest>=8.0.0

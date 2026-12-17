@@ -12,6 +12,7 @@ import re
 import typing
 
 import pytest
+from garantis_shared.engine_v6.layer2_processo_synthesis.garantia_doctext_classifier import CAUSA_DA_GARANTIA
 
 from src.agents.mov_factsheet.agent import _build_card_v4, _reduce_peca_and_rederive
 from src.agents.mov_factsheet.chunking import reduce_peca_cards
@@ -37,15 +38,24 @@ def test_a_ordem_do_cartao_so_cresce_pela_ponta():
     assert tuple(MovFactSheetCardV4.model_fields)[:len(ORDEM)] == ORDEM
 
 
+def _valores(campo):
+    return set(typing.get_args(typing.get_args(MovFactSheetCardV4.model_fields[campo].annotation)[0]))
+
+
 class TestOSchema:
     def test_os_4_campos_nascem_vazios(self):
         """Default diferente de None faria todo cartão afirmar um motivo por omissão."""
         for cls in (MovFactSheetCardV4, PeticaoExtractCardV4):
             assert all(cls.model_fields[c].default is None for c in CAMPOS), cls
-        valores = lambda c: set(typing.get_args(typing.get_args(MovFactSheetCardV4.model_fields[c].annotation)[0]))  # noqa: E731
-        assert valores(CAUSA) == {"garantia_aceita", "deposito", "liminar", "parcelamento_transacao",
-                                  "irdr_tema_repetitivo", "causa_prejudicial"}
-        assert valores(EFEITO) == {"cancela", "suspende", "nenhum"}
+        assert _valores(CAUSA) == {"garantia_aceita", "deposito", "liminar", "parcelamento_transacao",
+                                   "irdr_tema_repetitivo", "causa_prejudicial"}, (
+            "causa nova: decida no garantis-shared (tira_suspensao_da_garantia) se ela tira a suspensão")
+        assert _valores(EFEITO) == {"cancela", "suspende", "nenhum"}
+
+    def test_a_causa_que_o_l2_le_e_um_valor_do_l1(self):
+        """O L2 tira a suspensão do cartão com esta causa. Com o valor renomeado só de um lado, a regra fica muda e a
+        suspensão que vem só da garantia volta a segurar a faixa."""
+        assert CAUSA_DA_GARANTIA in _valores(CAUSA)
 
     @pytest.mark.parametrize("campo, termos", [
         (CAUSA, ("garantia_aceita", "fórmula", "presentes os requisitos", "outro motivo", "garantido o juízo", "null")),
