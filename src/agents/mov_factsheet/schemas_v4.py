@@ -446,6 +446,67 @@ class MovFactSheetCardV4(BaseModel):
             "`ataque_garantia_tipo` for null."
         ),
     )
+    # O MOTIVO da suspensão e o EFEITO da decisão na dívida: o código lê os 2 campos, e não uma lista de palavras.
+    # A suspensão só pela garantia sai do card no L2 (garantis-shared `tira_suspensao_da_garantia`), e o efeito vai
+    # ao `efeito_judicial` do débito (frontend-api, §3.17). Moram só no `summary`, como o pagamento declarado, e o
+    # TRECHO é a âncora: sem ele, o card não afirma nada (`_build_card_v4`). Sem bump: card sem a chave = "não
+    # medido". As categorias do motivo são as do `suspensao_classifier` (garantis-shared), mais as 3 que faltavam.
+    causa_suspensao: Optional[Literal[
+        "garantia_aceita", "deposito", "liminar", "parcelamento_transacao",
+        "irdr_tema_repetitivo", "causa_prejudicial",
+    ]] = Field(
+        default=None,
+        description=(
+            "Quando o ATO do juízo SUSPENDE a cobrança (a exigibilidade da dívida, a execução, ou os efeitos de "
+            "uma decisão): o MOTIVO que o ato dá. 'garantia_aceita'=a dívida está GARANTIDA (seguro garantia, "
+            "apólice, fiança, carta de fiança, penhora, caução) e o ato não dá outro motivo, ainda que suspenda "
+            "até o julgamento de outra ação. 'deposito'=o depósito do valor em DINHEIRO. 'liminar'=a liminar, a "
+            "tutela ou o efeito suspensivo concedidos porque o direito do devedor é PLAUSÍVEL: o ato diz QUAL "
+            "argumento de mérito aceita. 'parcelamento_transacao'=o parcelamento, a transação ou o acordo da "
+            "dívida. 'irdr_tema_repetitivo'=o sobrestamento por tema repetitivo, repercussão geral ou IRDR. "
+            "'causa_prejudicial'=a espera pelo julgamento de outra ação, sem a garantia como motivo. "
+            "⛔ A frase de fórmula ('presentes os requisitos', 'probabilidade do direito e perigo de dano', "
+            "'relevantes os fundamentos') NÃO é argumento de mérito: com a garantia como único motivo concreto, "
+            "'garantia_aceita'. ⛔ Com a garantia E outro motivo concreto, o OUTRO motivo. "
+            "⛔ null quando: o ato não suspende nada; o documento é peça de PARTE (ela PEDE, e o juízo decide); "
+            "o ato não diz o motivo; a garantia não tem o tipo escrito ('garantido o juízo'): pode ser depósito; "
+            "o motivo não é nenhum dos 6. ⛔ Não invente: sem o trecho que diz o motivo, null."
+        ),
+    )
+    causa_suspensao_trecho: Optional[str] = Field(
+        default=None,
+        description=(
+            "Com a `causa_suspensao`: o TRECHO LITERAL do ato que diz POR QUE ele suspende, COPIADO, nunca "
+            "parafraseado, até ~300 caracteres (ex.: 'diante da apresentação de seguro garantia idôneo, suspendo "
+            "a exigibilidade'). null sempre que `causa_suspensao` for null."
+        ),
+    )
+    efeito_divida: Optional[Literal["cancela", "suspende", "nenhum"]] = Field(
+        default=None,
+        description=(
+            "Só no ATO do juízo (sentença, acórdão, decisão): o que ele faz com a DÍVIDA cobrada (o débito, a "
+            "CDA, o auto de infração, o lançamento, a multa, o processo administrativo). 'cancela'=desfaz a "
+            "dívida INTEIRA que cita, sem prazo: anula, cancela, extingue, declara nula, inexigível, prescrita ou "
+            "decaída, manda não exigi-la. 'suspende'=suspende a EXIGIBILIDADE da dívida (art. 151 do CTN) por "
+            "um tempo: o trecho diz 'exigibilidade' ou proíbe a credora de cobrá-la. 'nenhum'=o ato decide e "
+            "não muda a dívida. ⛔ 'nenhum' quando ele recebe os EMBARGOS ou o RECURSO com efeito suspensivo, "
+            "ou suspende o PROCESSO ou a EXECUÇÃO: isso para o processo, e não a dívida. ⛔ 'nenhum' também "
+            "quando ele desfaz só uma PARTE da dívida (só a multa de um débito com tributo, os juros, um "
+            "período), quando só aceita a garantia, e quando nega, revoga ou julga improcedente o pedido. "
+            "⛔ 'nenhum' quando ele desfaz OUTRO ato ligado à dívida: a penhora, a citação, o protesto, o CADIN, "
+            "o arrolamento, a exclusão do parcelamento, a decisão que manda julgar de novo. ⛔ A inexigibilidade "
+            "por causa da garantia ou do depósito é 'suspende', e não 'cancela': ela dura enquanto eles duram. "
+            "⛔ null no documento que não é ato do juízo e no ato sem decisão. ⛔ Não invente: sem o trecho, null."
+        ),
+    )
+    efeito_divida_trecho: Optional[str] = Field(
+        default=None,
+        description=(
+            "Com o `efeito_divida` 'cancela' ou 'suspende': o TRECHO LITERAL do ato que cancela ou suspende, "
+            "COPIADO, nunca parafraseado, até ~300 caracteres, com a dívida que ele cita e o NÚMERO dela quando "
+            "o ato o traz. null com 'nenhum' e com null."
+        ),
+    )
 
     @field_validator("decisao", "evento_garantia", "valores", mode="before")
     @classmethod

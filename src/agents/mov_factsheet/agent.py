@@ -163,13 +163,21 @@ _NAO_DECLARAM_PAGAMENTO = frozenset({"peticao_inicial", "sentenca", "acordao", "
                                      "voto", "citacao", "mandado", "intimacao"})
 #: O trecho que ancora o pagamento traz a palavra dele: o trecho sem ela ("-", "null") nao prova nada.
 _PALAVRA_DE_PAGAMENTO_RE = re.compile(r"pag|quit|liquid|satisf|924", re.IGNORECASE)
+#: O trecho que ancora o rótulo traz a palavra dele. 'suspende': a suspensão da DÍVIDA ("Recebo os embargos com efeito
+#: suspensivo" para o processo, e não a dívida, e o modelo marca 'suspende' nesses). 'garantia_aceita': a garantia
+#: que o ato dá como motivo. Com este rótulo, o L2 apaga a suspensão, e o trecho sem garantia não prova o motivo.
+_PALAVRA_DO_ROTULO = {
+    "suspende": re.compile(r"exigib|cobr", re.IGNORECASE),
+    "garantia_aceita": re.compile(r"garant|seguro|fian[cç]|cau[cç]|penhor|ap[oó]lice", re.IGNORECASE),
+}
 #: O que a peça de parte põe no `evento_garantia`: a oferta da própria garantia. O resto é ato do juízo.
 _OFERTAS_DA_PARTE = frozenset({"apresentacao", "substituicao", "reforco"})
 
 
 def _separa_o_pedido_do_ato(card_data: dict, pedaco: bool = False) -> None:
-    """A parte pede, e o juízo decide. Na peça de parte, o `evento_garantia` fica só com a oferta. Fora dela, ou sem
-    o trecho, o card não traz pedido contra a garantia. Roda ANTES do G6, que deriva do evento o status e o pivô.
+    """A parte pede, e o juízo decide. Na peça de parte, o `evento_garantia` fica só com a oferta, e o motivo da
+    suspensão e o efeito na dívida saem: a decisão que a peça transcreve não é dela. Fora dela, ou sem o trecho, o
+    card não traz pedido contra a garantia. Roda ANTES do G6, que deriva do evento o status e o pivô.
 
     `pedaco`: o card é de 1 pedaço da peça grande. O evento cai já aqui, pelo rótulo do pedaço, e cai de novo no
     `_reduce_peca_and_rederive`, pelo da peça. O pedido só se confere lá: o pedaço que o traz pode sair como anexo.
@@ -185,6 +193,9 @@ def _separa_o_pedido_do_ato(card_data: dict, pedaco: bool = False) -> None:
         logger.info("L1_ATO_NA_PECA_DE_PARTE mov_id=%s tipo_doc=%s evento=%s", card_data.get("mov_id"), tipo_doc,
                     evento["tipo"])
         card_data["evento_garantia"] = {**evento, "tipo": "nenhum"}
+    if de_parte:
+        for campo in ("causa_suspensao", "efeito_divida"):
+            card_data[campo] = card_data[f"{campo}_trecho"] = None
     if pedaco:
         return
     trecho = (card_data.get("ataque_garantia_trecho") or "").split()
@@ -246,6 +257,17 @@ def _build_card_v4(parsed: dict, mov: "MovInput", card_cls=None, *,
     if classe == "peticao" or sem_corpo or inventado:   # o prompt do 1P não traz a regra do pedido
         card_data["ataque_garantia_tipo"] = None
     _separa_o_pedido_do_ato(card_data, pedaco)
+    # O motivo da suspensão e o efeito na dívida só valem no ato que decide, com o trecho que o ato traz (a âncora).
+    decide = (card_data.get("decisao") or {}).get("tem_decisao") and classe != "peticao" and not sem_corpo
+    for campo in ("causa_suspensao", "efeito_divida"):
+        trecho = card_data.get(f"{campo}_trecho") or ""
+        inventado = bool(texto and len(trecho.split()) > 2 and not trecho_confere(trecho, texto))
+        if inventado:
+            logger.warning("L1_%s_SEM_TRECHO mov_id=%s", campo.upper(), mov.mov_id)
+        palavra = _PALAVRA_DO_ROTULO.get(card_data.get(campo))
+        sem_palavra = bool(palavra and not palavra.search(trecho))
+        if not decide or len(trecho.split()) <= 2 or inventado or sem_palavra:   # "-" e "null" não são trecho
+            card_data[campo] = card_data[f"{campo}_trecho"] = None
     # Os 2 nomes só valem com o que eles explicam: o resultado do recurso e o pedido julgado. As 2
     # travas acima zeram os 2 campos da decisão, e a petição não tem nenhum deles.
     decisao = card_data.get("decisao") or {}

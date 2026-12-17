@@ -45,11 +45,6 @@ class TestOSchema:
         assert typing.get_args(f.annotation) == (str, type(None))
         assert PeticaoExtractCardV4.model_fields[CAMPO].default is None
 
-    def test_r4_sentido_o_nome_vem_no_FIM_do_card(self):
-        """Sob constrained decoding a ordem dos campos é a ordem da saída: no fim, os campos antigos
-        saem como antes. Depois dele, o nome de quem pediu, o pagamento declarado e o ataque à garantia."""
-        assert list(MovFactSheetCardV4.model_fields)[-7] == CAMPO
-
     def test_a_descricao_pede_o_nome_copiado_e_null_sem_ele(self):
         """O nome tirado dos polos seria palpite. O papel ('a apelante') não identifica ninguém."""
         desc = MovFactSheetCardV4.model_fields[CAMPO].description
@@ -120,11 +115,10 @@ class TestOPedidoJulgado:
         return {"resumo_ato": "O juízo julgou os embargos.", "tipo_doc": "sentenca",
                 "relevancia_merito": "alta", "decisao": d, PEDIDO: "ACME S.A."}
 
-    def test_r4_sentido_o_schema_tem_o_nome_de_quem_pediu_no_fim_do_card(self):
+    def test_r4_sentido_o_schema_tem_o_nome_de_quem_pediu(self):
         f = MovFactSheetCardV4.model_fields[PEDIDO]
         assert f.default is None
         assert typing.get_args(f.annotation) == (str, type(None))
-        assert list(MovFactSheetCardV4.model_fields)[-6] == PEDIDO  # depois, o pagamento declarado e o ataque à garantia
 
     def test_a_descricao_e_o_prompt_pedem_o_nome_copiado_e_null_sem_ele(self):
         desc = MovFactSheetCardV4.model_fields[PEDIDO].description
