@@ -190,6 +190,10 @@ def reduce_peca_cards(cards: list[dict]) -> dict:
         "ataque_garantia_tipo": ataque.get("ataque_garantia_tipo"),
         "ataque_garantia_polo": ataque.get("ataque_garantia_polo"),
         "ataque_garantia_trecho": ataque.get("ataque_garantia_trecho"),
+        # O motivo e o efeito andam com o trecho: os 2 do pedaço que decide, e sem ele, do 1º pedaço que os traz.
+        **{k: f.get(k) for campo in ("causa_suspensao", "efeito_divida")
+           for f in [next((c for c in (best_dec, *cards) if c.get(campo)), {})]
+           for k in (campo, f"{campo}_trecho")},
     }
     if cards[0].get("data"):
         out["data"] = cards[0]["data"]

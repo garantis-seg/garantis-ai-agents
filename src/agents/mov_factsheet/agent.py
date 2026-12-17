@@ -163,6 +163,9 @@ _NAO_DECLARAM_PAGAMENTO = frozenset({"peticao_inicial", "sentenca", "acordao", "
                                      "voto", "citacao", "mandado", "intimacao"})
 #: O trecho que ancora o pagamento traz a palavra dele: o trecho sem ela ("-", "null") nao prova nada.
 _PALAVRA_DE_PAGAMENTO_RE = re.compile(r"pag|quit|liquid|satisf|924", re.IGNORECASE)
+#: O trecho que ancora a suspensão da DÍVIDA traz a palavra dela. "Recebo os embargos com efeito suspensivo" para o
+#: processo, e não a dívida: na prova, o modelo marcou 'suspende' em 3 de 10 desses.
+_PALAVRA_DE_SUSPENSAO_RE = re.compile(r"exigib|cobr", re.IGNORECASE)
 #: O que a peça de parte põe no `evento_garantia`: a oferta da própria garantia. O resto é ato do juízo.
 _OFERTAS_DA_PARTE = frozenset({"apresentacao", "substituicao", "reforco"})
 
@@ -246,6 +249,16 @@ def _build_card_v4(parsed: dict, mov: "MovInput", card_cls=None, *,
     if classe == "peticao" or sem_corpo or inventado:   # o prompt do 1P não traz a regra do pedido
         card_data["ataque_garantia_tipo"] = None
     _separa_o_pedido_do_ato(card_data, pedaco)
+    # O motivo da suspensão e o efeito na dívida só valem no ato que decide, com o trecho que o ato traz (a âncora).
+    decide = (card_data.get("decisao") or {}).get("tem_decisao") and classe != "peticao" and not sem_corpo
+    for campo in ("causa_suspensao", "efeito_divida"):
+        trecho = card_data.get(f"{campo}_trecho") or ""
+        inventado = bool(texto and len(trecho.split()) > 2 and not trecho_confere(trecho, texto))
+        if inventado:
+            logger.warning("L1_%s_SEM_TRECHO mov_id=%s", campo.upper(), mov.mov_id)
+        sem_palavra = card_data.get(campo) == "suspende" and not _PALAVRA_DE_SUSPENSAO_RE.search(trecho)
+        if not decide or len(trecho.split()) <= 2 or inventado or sem_palavra:   # "-" e "null" não são trecho
+            card_data[campo] = card_data[f"{campo}_trecho"] = None
     # Os 2 nomes só valem com o que eles explicam: o resultado do recurso e o pedido julgado. As 2
     # travas acima zeram os 2 campos da decisão, e a petição não tem nenhum deles.
     decisao = card_data.get("decisao") or {}

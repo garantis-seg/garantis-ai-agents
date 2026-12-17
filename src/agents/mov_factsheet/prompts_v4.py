@@ -279,7 +279,28 @@ _REGRAS_CRUS = """=== REGRAS DOS CAMPOS CRUS (relate, NÃO julgue) ===
   peça com os nomes dos 2 polos: o Ministério Público e a Fazenda também podem ser a parte de um polo.
   null só quando quem pede não está em nenhum dos 2: o pedido vale sem o polo.
 - ataque_garantia_trecho: com o tipo acima, o TRECHO LITERAL do PEDIDO contra a garantia (o que a peça quer
-  que o juízo faça), e não o argumento nem a cláusula da apólice. Sem o trecho, os 3 campos ficam null."""
+  que o juízo faça), e não o argumento nem a cláusula da apólice. Sem o trecho, os 3 campos ficam null.
+- causa_suspensao: quando o ATO do juízo suspende a cobrança (a exigibilidade, a execução ou os efeitos de uma
+  decisão), o MOTIVO que ele dá. Leia a fundamentação, e não só o dispositivo:
+  · 'garantia_aceita': a dívida está garantida (seguro garantia, apólice, fiança, penhora, caução) e o ato não
+    dá outro motivo concreto. Vale também quando ele suspende até o julgamento de outra ação por causa da
+    garantia, e na liminar ou tutela que só aceita a apólice.
+  · 'liminar': o ato diz QUAL argumento de mérito do devedor acha plausível. A frase de fórmula ("presentes os
+    requisitos", "probabilidade do direito", "relevantes os fundamentos") não é argumento.
+  · 'deposito' (dinheiro), 'parcelamento_transacao', 'irdr_tema_repetitivo', 'causa_prejudicial' (outra ação,
+    sem a garantia como motivo).
+  · A garantia E outro motivo concreto: o OUTRO motivo. "Garantido o juízo" sem o tipo da garantia: null.
+  null na peça de PARTE, no ato que não suspende, no ato que não diz o motivo e no motivo fora dos 6.
+- causa_suspensao_trecho: com a causa acima, o TRECHO LITERAL que diz por que o ato suspende. Sem o trecho, os 2
+  campos ficam null.
+- efeito_divida: só no ATO do juízo, o que ele faz com a DÍVIDA cobrada (débito, CDA, auto de infração,
+  lançamento, multa, processo administrativo). 'cancela' = desfaz a dívida INTEIRA que cita, sem prazo (anula,
+  cancela, extingue, declara nula, inexigível, prescrita ou decaída). 'suspende' = suspende a EXIGIBILIDADE da
+  dívida (art. 151 do CTN) por um tempo, ou proíbe a credora de cobrá-la. 'nenhum' = o ato recebe os embargos ou o
+  recurso com efeito suspensivo, ou suspende o processo ou a execução (isso para o processo, e não a dívida). E
+  também quando ele desfaz só uma PARTE da dívida, só aceita a garantia, ou nega, revoga ou julga improcedente.
+- efeito_divida_trecho: com 'cancela' ou 'suspende', o TRECHO LITERAL que cancela ou suspende, com a dívida que
+  ele cita e o número dela quando o ato o traz. Sem o trecho, os 2 campos ficam null."""
 
 
 def _build_orfao_prompt_v4(
