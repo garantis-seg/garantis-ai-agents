@@ -501,8 +501,7 @@ class MovFactSheetCardV4(BaseModel):
         description=(
             "Com o `efeito_divida` 'cancela' ou 'suspende': o TRECHO LITERAL do ato que cancela ou suspende, "
             "COPIADO, nunca parafraseado, até ~300 caracteres, com a dívida que ele cita e o NÚMERO dela quando "
-            "o ato o traz (ex.: 'declarar a inexigibilidade das multas aduaneiras dos PAs nº 10314.720001/2020-11 "
-            "e ...'). null com 'nenhum' e com null."
+            "o ato o traz. null com 'nenhum' e com null."
         ),
     )
 

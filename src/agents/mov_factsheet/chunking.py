@@ -125,7 +125,8 @@ def reduce_peca_cards(cards: list[dict]) -> dict:
       incerto), não o último;
       objeto_da_acao/evidencia = o PAR do chunk de resposta mais forte (fiscal > incerto > outro);
       pagamento_declarado_polo/trecho = o PAR do 1o chunk que traz o polo;
-      ataque_garantia_tipo/polo/trecho = o TRIO do 1o chunk que pede 'acionar'; sem ele, o do 1o 'recusar'.
+      ataque_garantia_tipo/polo/trecho = o TRIO do 1o chunk que pede 'acionar'; sem ele, o do 1o 'recusar';
+      causa_suspensao/efeito_divida = o PAR com o trecho do chunk que decide; sem ele, o do 1o chunk que o traz.
     Derivados (categoria/status/...) NÃO são reduzidos — re-derive no caller.
     """
     assert cards, "reduce sem cards"

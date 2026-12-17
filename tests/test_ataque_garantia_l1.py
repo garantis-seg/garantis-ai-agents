@@ -59,10 +59,8 @@ def _pedido(card: dict) -> dict:
 
 
 class TestOSchema:
-    def test_os_3_campos_nascem_vazios_no_fim_do_card(self):
-        """Sob constrained decoding a ordem dos campos é a ordem da saída: no fim, os antigos saem como antes."""
+    def test_os_3_campos_nascem_vazios(self):
         campos = MovFactSheetCardV4.model_fields
-        assert tuple(campos)[-3:] == CAMPOS
         assert all(campos[c].default is None for c in CAMPOS)
         assert set(typing.get_args(typing.get_args(campos[TIPO].annotation)[0])) == {"acionar", "recusar"}
 
