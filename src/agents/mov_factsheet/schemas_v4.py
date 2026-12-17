@@ -493,6 +493,9 @@ class MovFactSheetCardV4(BaseModel):
             "ou suspende o PROCESSO ou a EXECUÇÃO: isso para o processo, e não a dívida. ⛔ 'nenhum' também "
             "quando ele desfaz só uma PARTE da dívida (só a multa de um débito com tributo, os juros, um "
             "período), quando só aceita a garantia, e quando nega, revoga ou julga improcedente o pedido. "
+            "⛔ 'nenhum' quando ele desfaz OUTRO ato ligado à dívida: a penhora, a citação, o protesto, o CADIN, "
+            "o arrolamento, a exclusão do parcelamento, a decisão que manda julgar de novo. ⛔ A inexigibilidade "
+            "por causa da garantia ou do depósito é 'suspende', e não 'cancela': ela dura enquanto eles duram. "
             "⛔ null no documento que não é ato do juízo e no ato sem decisão. ⛔ Não invente: sem o trecho, null."
         ),
     )

@@ -13,7 +13,7 @@ import typing
 
 import pytest
 
-from src.agents.mov_factsheet.agent import _build_card_v4
+from src.agents.mov_factsheet.agent import _build_card_v4, _reduce_peca_and_rederive
 from src.agents.mov_factsheet.chunking import reduce_peca_cards
 from src.agents.mov_factsheet.prompts_v4 import _REGRAS_CRUS
 from src.agents.mov_factsheet.schemas import MovInput
@@ -23,6 +23,7 @@ CAUSA, EFEITO = "causa_suspensao", "efeito_divida"
 CAMPOS = (CAUSA, f"{CAUSA}_trecho", EFEITO, f"{EFEITO}_trecho")
 APOLICE = "Em vista da apólice de seguro garantia, defiro a liminar, suspendendo a exigibilidade do crédito"
 EMBARGOS = "Recebo os embargos à execução com efeito suspensivo"
+NULIDADE = "Julgo procedente o pedido e declaro nula a CDA objeto da execução"
 
 #: A ordem do cartão. Sob constrained decoding, a ordem dos campos é a ordem da saída: os antigos saem como antes,
 #: e o campo novo entra no FIM. Esta lista só cresce pela ponta.
@@ -48,7 +49,8 @@ class TestOSchema:
 
     @pytest.mark.parametrize("campo, termos", [
         (CAUSA, ("garantia_aceita", "fórmula", "presentes os requisitos", "outro motivo", "garantido o juízo", "null")),
-        (EFEITO, ("exigibilidade", "embargos", "efeito suspensivo", "parte", "null"))])
+        (EFEITO, ("exigibilidade", "embargos", "efeito suspensivo", "parte", "penhora", "protesto",
+                  "garantia ou do depósito", "null"))])
     def test_o_prompt_e_o_schema_trazem_a_mesma_regra(self, campo, termos):
         regra = _REGRAS_CRUS[_REGRAS_CRUS.index(f"- {campo}:"):]
         for texto in (regra, MovFactSheetCardV4.model_fields[campo].description):
@@ -90,7 +92,25 @@ class TestAAncora:
         assert _card(**kw) == (None, None)
 
     def test_o_trecho_que_o_texto_nao_traz_nao_ancora(self):
-        assert _card(texto="Vistos. Intime-se a executada para pagar o débito em 5 dias.") == (None, None)
+        """O rótulo e o trecho caem juntos: o trecho inventado não fica no card."""
+        texto = "Vistos. Intime-se a executada para pagar o débito em 5 dias."
+        card = _build_card_v4(_decisao(), MovInput(mov_id="m", texto=texto), texto=texto)
+        assert [card[c] for c in CAMPOS] == [None] * 4
+
+    def test_o_ato_que_cancela_guarda_o_cancelamento(self):
+        """A palavra da suspensão vale só para 'suspende': o cancelamento não diz "exigibilidade"."""
+        parsed = _decisao(**{EFEITO: "cancela", f"{EFEITO}_trecho": NULIDADE})
+        assert _card(parsed, texto=f"{APOLICE}. {NULIDADE}") == ("garantia_aceita", "cancela")
+
+    def test_a_garantia_aceita_sem_a_garantia_no_trecho_sai_vazia(self):
+        """Com 'garantia_aceita', o L2 apaga a suspensão: o trecho tem de citar a garantia."""
+        formula = "Presentes os requisitos, defiro a liminar para suspender a exigibilidade do crédito"
+        assert _card(_decisao(**{f"{CAUSA}_trecho": formula}), texto=f"{APOLICE}. {formula}") == (None, "suspende")
+
+    @pytest.mark.parametrize("tipo_doc", ["recurso", "embargos", "peticao"])
+    def test_na_peca_de_parte_os_2_campos_saem_vazios(self, tipo_doc):
+        """A parte pede o efeito, e o juízo o dá: a decisão que a peça transcreve não é dela."""
+        assert _card(_decisao(tipo_doc=tipo_doc)) == (None, None)
 
     @pytest.mark.parametrize("trecho", [None, "", "-", "null", "a apólice"])
     def test_sem_o_trecho_o_campo_sai_vazio(self, trecho):
@@ -100,7 +120,8 @@ class TestAAncora:
         """Os embargos com efeito suspensivo param o processo, e não a dívida."""
         texto = f"{APOLICE}. {EMBARGOS}"
         assert _card(_decisao(**{f"{EFEITO}_trecho": EMBARGOS}), texto=texto) == ("garantia_aceita", None)
-        assert _card(_decisao(**{EFEITO: "nenhum", f"{EFEITO}_trecho": EMBARGOS}), texto=texto)[1] == "nenhum"
+        # 'nenhum' vem sem trecho (o schema manda null), e sai vazio: o leitor lê os 2 como "sem efeito".
+        assert _card(_decisao(**{EFEITO: "nenhum", f"{EFEITO}_trecho": None}), texto=texto)[1] is None
 
 
 class TestAPecaChunkada:
@@ -117,12 +138,22 @@ class TestAPecaChunkada:
         out = reduce_peca_cards(cards)
         assert (out[CAUSA], out[f"{CAUSA}_trecho"], out[EFEITO]) == ("garantia_aceita", APOLICE, None)
 
-    def test_sem_o_campo_no_pedaco_que_decide_vale_o_1o_pedaco_que_o_traz(self):
+    def test_o_par_de_outro_pedaco_nao_entra(self):
+        """O par de outro pedaço pode ser o da sentença que o acórdão cita no relatório."""
         cards = self._cards(3)
         cards[1].update({EFEITO: "cancela", f"{EFEITO}_trecho": "declaro nula a CDA"})
-        cards[2]["decisao"] = {"tem_decisao": True, "natureza": "procedente"}
+        cards[2]["decisao"] = {"tem_decisao": True, "natureza": "improcedente"}
         out = reduce_peca_cards(cards)
-        assert (out[EFEITO], out[f"{EFEITO}_trecho"], out[CAUSA]) == ("cancela", "declaro nula a CDA", None)
+        assert [out[c] for c in CAMPOS] == [None] * 4
+
+    def test_na_peca_de_parte_o_par_do_pedaco_transcrito_sai(self):
+        """O recurso transcreve a sentença num pedaço: o rótulo da peça vale, e o par cai."""
+        cards = self._cards(2)
+        cards[0]["tipo_doc"] = "recurso"
+        cards[1].update({"decisao": {"tem_decisao": True, "natureza": "procedente"},
+                         EFEITO: "cancela", f"{EFEITO}_trecho": NULIDADE})
+        out = _reduce_peca_and_rederive(cards)
+        assert out["tipo_doc"] == "recurso" and [out[c] for c in CAMPOS] == [None] * 4
 
 
 def test_o_prompt_do_L2_e_BYTE_IDENTICO_com_e_sem_os_4_campos():

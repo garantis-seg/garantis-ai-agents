@@ -298,7 +298,10 @@ _REGRAS_CRUS = """=== REGRAS DOS CAMPOS CRUS (relate, NÃO julgue) ===
   cancela, extingue, declara nula, inexigível, prescrita ou decaída). 'suspende' = suspende a EXIGIBILIDADE da
   dívida (art. 151 do CTN) por um tempo, ou proíbe a credora de cobrá-la. 'nenhum' = o ato recebe os embargos ou o
   recurso com efeito suspensivo, ou suspende o processo ou a execução (isso para o processo, e não a dívida). E
-  também quando ele desfaz só uma PARTE da dívida, só aceita a garantia, ou nega, revoga ou julga improcedente.
+  também quando ele desfaz só uma PARTE da dívida, só aceita a garantia, ou nega, revoga ou julga improcedente. E
+  quando ele desfaz OUTRO ato ligado à dívida: a penhora, a citação, o protesto, o CADIN, o arrolamento, a exclusão
+  do parcelamento, a decisão que manda julgar de novo. A inexigibilidade por causa da garantia ou do depósito é
+  'suspende', e não 'cancela': ela dura enquanto eles duram.
 - efeito_divida_trecho: com 'cancela' ou 'suspende', o TRECHO LITERAL que cancela ou suspende, com a dívida que
   ele cita e o número dela quando o ato o traz. Sem o trecho, os 2 campos ficam null."""
 
